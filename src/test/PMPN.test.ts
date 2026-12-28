@@ -58,6 +58,7 @@ describe('PMPN family (0209 / 0312 / u / s / M combinations and hPMPN)', () => {
   it('differentiates 0209 vs 0312, u, s and M rule changes on concrete witnesses', () => {
     const byId = Object.fromEntries(ppNotations.map((n) => [n.id, n]));
     const witnesses: [string, string, string, number][] = [
+      ['ppmpn-20260209', 'ppmpn-20260312', '(0)(,1,,1)(,,2)(,1,,,2)', 1],
     ];
     for (const [ia, ib, s, idx] of witnesses) {
       const A = byId[ia], B = byId[ib];
