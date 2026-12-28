@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fosVariantNotations, Z_FOS } from '@/notations/FOS/fos_variants';
+import { fosVariantNotations, Z_FOS, FOS729 } from '@/notations/FOS/fos_variants';
 import { overlapAddSame, adjustLeftLeg911 } from '@/notations/FOS/fos_subseq';
 import { init_dataset } from '@/core/tree';
 import type { RootExpr } from '@/notations/FOS/tree_common';
@@ -16,7 +16,7 @@ function fromText(n: { display: NotationDisplaySpec<RootExpr> }, s: string): Roo
 }
 
 describe('FOS 树序列家族变体 (zFOS / FOS729 / 阉割版 / 812 / 910 / 911)', () => {
-  const expectedIds = ['zfos'];
+  const expectedIds = ['zfos', 'fos729'];
 
   it('注册 ID 唯一且 category_id 正确', () => {
     const ids = fosVariantNotations.map((n) => n.id);
@@ -34,11 +34,20 @@ describe('FOS 树序列家族变体 (zFOS / FOS729 / 阉割版 / 812 / 910 / 911
       '(0,(0,(0,1)),(0,(0,1),(0,1,2)))',
       '(0,(0,(0,(0,1))),(0,(0,(0,1)),(0,(0,1),(0,1,2))))',
     ]);
+    for (const n of [FOS729]) {
+      expect([0, 1, 2, 3].map((i) => plain(n, n.FS('Limit', i)))).toEqual([
+        '(1,2)',
+        '(1,(1,2))',
+        '(1,(1,(1,2)))',
+        '(1,(1,(1,(1,2))))',
+      ]);
+    }
   });
 
   it('显示与解析往返一致，保留嵌套结构', () => {
-    const cases: [typeof Z_FOS, string][] = [
+    const cases: [typeof FOS729, string][] = [
       [Z_FOS, '(0,(0,1),(0,1,2))'],
+      [FOS729, '(1,(1,2),(1,(1,2)))'],
     ];
     for (const [n, s] of cases) {
       const e = fromText(n, s);
@@ -110,6 +119,7 @@ describe('FOS 树序列家族变体 (zFOS / FOS729 / 阉割版 / 812 / 910 / 911
   it('版本规则差异在重合加法/左腿规则与基本列实现上体现', () => {
     // 912/729 底 1 与 zFOS 底 0 极限级数起点不同
     expect(plain(Z_FOS, Z_FOS.FS('Limit', 0))).toBe('(0,1,2)');
+    expect(plain(FOS729, FOS729.FS('Limit', 0))).toBe('(1,2)');
 
     // 3.3① 同阶重合加法 910 与 911 差异（346 与 407 段规则不同）
     expect(overlapAddSame([1, 2], [2, 1, 2], 1, '910')).toEqual([1, 2, 2, 1, 2]);

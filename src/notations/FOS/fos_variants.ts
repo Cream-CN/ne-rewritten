@@ -14,11 +14,16 @@ const configs: { cfg: FosVersionConfig; desc: string }[] = [
         cfg: { variant: 'zfos', id: 'zfos', name: 'zFOS', simple_name: 'zFOS', leafBase: 0 },
         desc: 'ζ点传递型基本序数序列（20240721）：0=(0)、1=(0,1)，阶数按最末尾1的外项计算，含 k 阶次序列、根集、根集/祖父余项、余项提前与重合加法返回。',
     },
+    {
+        cfg: { variant: '729', id: 'fos729', name: 'FOS729', simple_name: 'FOS729', leafBase: 1 },
+        desc: 'FOS729 完整版（20250729）：阶数观察第三项，展开判定包含“以坏根内可找元素在末项的映射项为父项”（排除 k≥3 次序列产生的不可找元素）。',
+    },
 ];
 
 const built = configs.map(({ cfg, desc }) => makeFosNotationDef(cfg, category_fos_variants.id, desc));
 
 export const Z_FOS: NotationDefinition<RootExpr> = built[0].notation;
+export const FOS729: NotationDefinition<RootExpr> = built[1].notation;
 
 export const fosVariantNotations = built.map((b) => b.notation);
 export const fosVariantEngines: FosEngineHandle[] = built.map((b) => b.engine);
