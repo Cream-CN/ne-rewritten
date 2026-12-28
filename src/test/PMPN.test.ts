@@ -3,6 +3,7 @@ import { NotationDisplaySpec, resolve_display } from '@/notation-definition';
 import { init_dataset } from '@/core/tree';
 import { expand_item } from '@/core/expander';
 import { ppNotations, ppmpnForwardNotation } from '@/notations/PMPN/ppmpn';
+import { HPM } from '@/notations/PMPN/hpmpn';
 import type { PExpr } from '@/notations/PMPN/pmpn_common';
 
 function plainOf<T>(spec: NotationDisplaySpec<T>) {
@@ -25,6 +26,15 @@ describe('PMPN family (0209 / 0312 / u / s / M combinations and hPMPN)', () => {
         expect(plain(fromText(n, s))).toBe(s);
       }
     }
+    const hLims = [
+      '(0)',
+      '(0)(,1,,1)',
+      "(0)(,1,,1)(,2,,2',2)",
+      "(0)(,1,,1)(,2,,2',2)(,3,,3',3',3)",
+      "(0)(,1,,1)(,2,,2',2)(,3,,3',3',3)(,4,,4',4',4',4)",
+    ];
+    const hPlain = plainOf(HPM.display);
+    for (const s of hLims) expect(hPlain(fromText(HPM, s))).toBe(s);
   });
 
   it('infinity_FS matches the exact limit series from the document', () => {
@@ -35,10 +45,14 @@ describe('PMPN family (0209 / 0312 / u / s / M combinations and hPMPN)', () => {
     const up = ppNotations.find((n) => n.id === 'uppmpn')!;
     expect(d(up.FS('Limit', 1))).toBe("(0)(,1',1,,1)");
     expect(d(up.FS('Limit', 2))).toBe("(0)(,1',1,,1)(,2',2,,2',2,,2)");
+    const dh = plainOf(HPM.display);
+    expect(dh(HPM.FS('Limit', 2))).toBe("(0)(,1,,1)(,2,,2',2)");
+    expect(dh(HPM.FS('Limit', 3))).toBe("(0)(,1,,1)(,2,,2',2)(,3,,3',3',3)");
+    expect(dh(HPM.FS('Limit', 4))).toBe("(0)(,1,,1)(,2,,2',2)(,3,,3',3',3)(,4,,4',4',4',4)");
   });
 
   it('produces strictly increasing fundamental sequences below limit expressions and roundtrips FS outputs', () => {
-    for (const n of [...ppNotations]) {
+    for (const n of [...ppNotations, HPM]) {
       const plain = plainOf(n.display);
       const sample = fromText(n, '(0)(,1,,1)(,2,,2\',2,,2)');
       expect(n.is_limit(sample)).toBe(true);
@@ -77,7 +91,7 @@ describe('PMPN family (0209 / 0312 / u / s / M combinations and hPMPN)', () => {
   });
 
   it('supports repeated UI expand_item calls on Limit root for all 10 PMPN notations', () => {
-    for (const n of [...ppNotations]) {
+    for (const n of [...ppNotations, HPM]) {
       const root = init_dataset(n);
       const child = root.children[0];
       expect(child).toBeDefined();
