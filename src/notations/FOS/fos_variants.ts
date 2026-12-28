@@ -18,12 +18,17 @@ const configs: { cfg: FosVersionConfig; desc: string }[] = [
         cfg: { variant: '729', id: 'fos729', name: 'FOS729', simple_name: 'FOS729', leafBase: 1 },
         desc: 'FOS729 完整版（20250729）：阶数观察第三项，展开判定包含“以坏根内可找元素在末项的映射项为父项”（排除 k≥3 次序列产生的不可找元素）。',
     },
+    {
+        cfg: { variant: '729cut', id: 'fos729-cut', name: 'FOS729阉割版', simple_name: 'FOS729阉割', leafBase: 1 },
+        desc: 'FOS729 阉割版：与 FOS729 相同骨架，但展开可展开条件不含可找元素/不可找元素的父项限制。',
+    },
 ];
 
 const built = configs.map(({ cfg, desc }) => makeFosNotationDef(cfg, category_fos_variants.id, desc));
 
 export const Z_FOS: NotationDefinition<RootExpr> = built[0].notation;
 export const FOS729: NotationDefinition<RootExpr> = built[1].notation;
+export const FOS729_CUT: NotationDefinition<RootExpr> = built[2].notation;
 
 export const fosVariantNotations = built.map((b) => b.notation);
 export const fosVariantEngines: FosEngineHandle[] = built.map((b) => b.engine);

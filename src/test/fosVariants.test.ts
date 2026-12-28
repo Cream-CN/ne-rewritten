@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fosVariantNotations, Z_FOS, FOS729 } from '@/notations/FOS/fos_variants';
+import { fosVariantNotations, Z_FOS, FOS729, FOS729_CUT } from '@/notations/FOS/fos_variants';
 import { overlapAddSame, adjustLeftLeg911 } from '@/notations/FOS/fos_subseq';
 import { init_dataset } from '@/core/tree';
 import type { RootExpr } from '@/notations/FOS/tree_common';
@@ -16,7 +16,7 @@ function fromText(n: { display: NotationDisplaySpec<RootExpr> }, s: string): Roo
 }
 
 describe('FOS 树序列家族变体 (zFOS / FOS729 / 阉割版 / 812 / 910 / 911)', () => {
-  const expectedIds = ['zfos', 'fos729'];
+  const expectedIds = ['zfos', 'fos729', 'fos729-cut'];
 
   it('注册 ID 唯一且 category_id 正确', () => {
     const ids = fosVariantNotations.map((n) => n.id);
@@ -34,7 +34,7 @@ describe('FOS 树序列家族变体 (zFOS / FOS729 / 阉割版 / 812 / 910 / 911
       '(0,(0,(0,1)),(0,(0,1),(0,1,2)))',
       '(0,(0,(0,(0,1))),(0,(0,(0,1)),(0,(0,1),(0,1,2))))',
     ]);
-    for (const n of [FOS729]) {
+    for (const n of [FOS729, FOS729_CUT]) {
       expect([0, 1, 2, 3].map((i) => plain(n, n.FS('Limit', i)))).toEqual([
         '(1,2)',
         '(1,(1,2))',
