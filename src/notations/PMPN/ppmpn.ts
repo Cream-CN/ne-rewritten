@@ -693,6 +693,13 @@ export const ppConfigs: PPConfig[] = [
     is0312: false, u: false, s: false, m: true,
     description: 'Mutant pPMPN：修改根项判定（同阶左腿链与右腿上下各两步验证、取父项次数 f）和末列展开（双逗号项删一逗号、α=0 复制值加 f）。',
   },
+  {
+    id: 'usppmpn',
+    name: 'uspPMPN',
+    simple_name: 'uspPMPN',
+    is0312: false, u: true, s: true, m: false,
+    description: 'upPMPN + spPMPN 组合变体（u 极限式/左腿规则 + s 删除 C(末项)>ω² 复制规则）。',
+  },
 ];
 
 export const ppNotations = ppConfigs.map((c) => createPPNotation(c, category_ppmpn.id));
