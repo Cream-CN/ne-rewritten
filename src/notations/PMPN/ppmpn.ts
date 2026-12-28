@@ -714,6 +714,13 @@ export const ppConfigs: PPConfig[] = [
     is0312: false, u: true, s: false, m: true,
     description: 'MpPMPN + upPMPN 组合变体（M 根项/末列改动 + u 极限式与左腿规则）。',
   },
+  {
+    id: 'muspmpn',
+    name: 'MuspPMPN',
+    simple_name: 'MuspPMPN',
+    is0312: false, u: true, s: true, m: true,
+    description: 'MpPMPN + upPMPN + spPMPN 组合变体（M + u + s 三开关叠加）。',
+  },
 ];
 
 export const ppNotations = ppConfigs.map((c) => createPPNotation(c, category_ppmpn.id));
