@@ -81,6 +81,7 @@ import { category_fos, category_fosnn, FOSnn_20240224, FOSnn_20240228 } from '@/
 import { category_bfos, bFOS } from '@/notations/FOS/bfos.ts';
 import { category_fos_variants, fosVariantNotations } from '@/notations/FOS/fos_variants.ts';
 import { category_pas, category_pas_series, PAS3 } from '@/notations/PAS/pas3.ts';
+import { category_ppmpn, ppNotations } from '@/notations/PMPN/ppmpn.ts';
 import { category_hypcos_w2mn, category_mn, category_ta0_mn } from '@/notations/MN/categories.ts';
 import { category_smile_mn } from '@/notations/MN/SMN/categories.ts';
 import { category_sdbms, category_sdbms_test } from '@/notations/MN/SDBMS/categories.ts';
@@ -196,6 +197,8 @@ fosVariantNotations.forEach((notation) => register_notation(notation));
 register_category(category_pas);
 register_category(category_pas_series);
 register_notation(PAS3);
+register_category(category_ppmpn);
+ppNotations.forEach((notation) => register_notation(notation));
 register_notation(FOSnn_20240224);
 register_notation(FOSnn_20240228);
 register_category(category_veblen);
