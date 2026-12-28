@@ -724,3 +724,10 @@ export const ppConfigs: PPConfig[] = [
 ];
 
 export const ppNotations = ppConfigs.map((c) => createPPNotation(c, category_ppmpn.id));
+
+// 文档只定义了位比大小与列比大小，未明确多列序列比较方向：额外提供一个首列主导比较的独立记号解释
+export const ppmpnForwardNotation = createPPNotation(
+  { ...ppConfigs[0], id: 'ppmpn-20260209-forward', name: 'pPMPN (20260209 首列主导比较)', simple_name: 'pPMPN首列序' },
+  category_ppmpn.id,
+  true,
+);

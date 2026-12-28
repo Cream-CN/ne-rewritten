@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { NotationDisplaySpec, resolve_display } from '@/notation-definition';
 import { init_dataset } from '@/core/tree';
 import { expand_item } from '@/core/expander';
-import { ppNotations } from '@/notations/PMPN/ppmpn';
+import { ppNotations, ppmpnForwardNotation } from '@/notations/PMPN/ppmpn';
 import type { PExpr } from '@/notations/PMPN/pmpn_common';
 
 function plainOf<T>(spec: NotationDisplaySpec<T>) {
@@ -86,5 +86,27 @@ describe('PMPN family (0209 / 0312 / u / s / M combinations and hPMPN)', () => {
       }
       expect(child.children.length).toBeGreaterThanOrEqual(4);
     }
+  });
+
+  it('supports forward column-order alternative with strict well-founded FS and index-shift variant', () => {
+    const n = ppmpnForwardNotation;
+    const sample = fromText(n, "(0)(,1,,1)(,2,,2',2,,2)");
+    expect(n.is_limit(sample)).toBe(true);
+    for (let i = 0; i < 12; i++) {
+      const t = n.FS(sample, i);
+      expect(n.compare(t, sample)).toBeLessThan(0);
+      if (i > 0) expect(n.compare(t, n.FS(sample, i - 1))).toBeGreaterThan(0);
+      expect(n.compare(fromText(n, plainOf(n.display)(t)), t)).toBe(0);
+      const t1 = n.FS_equiv!['基本列下标n从1起'](sample, i);
+      expect(n.compare(t1, sample)).toBeLessThan(0);
+      expect(n.compare(t1, t)).not.toBe(0);
+    }
+    const a = fromText(n, '(0)(,1,,1)(,1)');
+    const b = fromText(n, '(0)(,1)(,1,,1)');
+    expect(Math.sign(n.compare(a, b))).toBe(-Math.sign(n.compare(b, a)));
+
+    const root = init_dataset(n);
+    for (let k = 0; k < 10; k++) expand_item(root.children[0], n, 'FS', 0);
+    expect(root.children[0].children.length).toBeGreaterThanOrEqual(10);
   });
 });
