@@ -686,6 +686,13 @@ export const ppConfigs: PPConfig[] = [
     is0312: false, u: false, s: true, m: false,
     description: 'subsequencified pPMPN：删去 C(末项)>ω² 且 r=1 的特殊双逗号复制规则。',
   },
+  {
+    id: 'mpmpn',
+    name: 'MpPMPN',
+    simple_name: 'MpPMPN',
+    is0312: false, u: false, s: false, m: true,
+    description: 'Mutant pPMPN：修改根项判定（同阶左腿链与右腿上下各两步验证、取父项次数 f）和末列展开（双逗号项删一逗号、α=0 复制值加 f）。',
+  },
 ];
 
 export const ppNotations = ppConfigs.map((c) => createPPNotation(c, category_ppmpn.id));
