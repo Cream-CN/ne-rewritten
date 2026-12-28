@@ -78,6 +78,7 @@ import { UPS1_1r5 } from '@/notations/OCN/UPS1_1r5.ts';
 import { VeblenPhi } from '@/notations/Misc/Veblen.ts';
 import { category_veblen } from '@/notations/Misc/categories.ts';
 import { category_fos, category_fosnn, FOSnn_20240224, FOSnn_20240228 } from '@/notations/FOS/fosnn.ts';
+import { category_bfos, bFOS } from '@/notations/FOS/bfos.ts';
 import { category_hypcos_w2mn, category_mn, category_ta0_mn } from '@/notations/MN/categories.ts';
 import { category_smile_mn } from '@/notations/MN/SMN/categories.ts';
 import { category_sdbms, category_sdbms_test } from '@/notations/MN/SDBMS/categories.ts';
@@ -186,6 +187,8 @@ on_registry_change(() => {
 register_notation(omega);
 register_category(category_fos);
 register_category(category_fosnn);
+register_category(category_bfos);
+register_notation(bFOS);
 register_notation(FOSnn_20240224);
 register_notation(FOSnn_20240228);
 register_category(category_veblen);
