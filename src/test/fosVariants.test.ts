@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fosVariantNotations, Z_FOS, FOS729, FOS729_CUT } from '@/notations/FOS/fos_variants';
+import { fosVariantNotations, Z_FOS, FOS729, FOS729_CUT, FOS812 } from '@/notations/FOS/fos_variants';
 import { overlapAddSame, adjustLeftLeg911 } from '@/notations/FOS/fos_subseq';
 import { init_dataset } from '@/core/tree';
 import type { RootExpr } from '@/notations/FOS/tree_common';
@@ -16,7 +16,7 @@ function fromText(n: { display: NotationDisplaySpec<RootExpr> }, s: string): Roo
 }
 
 describe('FOS 树序列家族变体 (zFOS / FOS729 / 阉割版 / 812 / 910 / 911)', () => {
-  const expectedIds = ['zfos', 'fos729', 'fos729-cut'];
+  const expectedIds = ['zfos', 'fos729', 'fos729-cut', 'fos812'];
 
   it('注册 ID 唯一且 category_id 正确', () => {
     const ids = fosVariantNotations.map((n) => n.id);
@@ -34,7 +34,7 @@ describe('FOS 树序列家族变体 (zFOS / FOS729 / 阉割版 / 812 / 910 / 911
       '(0,(0,(0,1)),(0,(0,1),(0,1,2)))',
       '(0,(0,(0,(0,1))),(0,(0,(0,1)),(0,(0,1),(0,1,2))))',
     ]);
-    for (const n of [FOS729, FOS729_CUT]) {
+    for (const n of [FOS729, FOS729_CUT, FOS812]) {
       expect([0, 1, 2, 3].map((i) => plain(n, n.FS('Limit', i)))).toEqual([
         '(1,2)',
         '(1,(1,2))',
@@ -48,6 +48,7 @@ describe('FOS 树序列家族变体 (zFOS / FOS729 / 阉割版 / 812 / 910 / 911
     const cases: [typeof FOS729, string][] = [
       [Z_FOS, '(0,(0,1),(0,1,2))'],
       [FOS729, '(1,(1,2),(1,(1,2)))'],
+      [FOS812, '(1,2,(1,1),(1,2,3))'],
     ];
     for (const [n, s] of cases) {
       const e = fromText(n, s);
@@ -79,6 +80,11 @@ describe('FOS 树序列家族变体 (zFOS / FOS729 / 阉割版 / 812 / 910 / 911
   });
 
   it('文档等价式 n=(1,...,1) 序数值相等，且框架混合 tier 展开不抛错、先根严格递减', async () => {
+    const { ordOfList } = await import('@/notations/FOS/fos_ord');
+    const e812a = fromText(FOS812, '(1,2,3,2)') as Exclude<RootExpr, 'Limit'>;
+    const e812b = fromText(FOS812, '((1),2,(1,1,1),(1,1))') as Exclude<RootExpr, 'Limit'>;
+    expect(ordOfList(e812a).toString()).toBe(ordOfList(e812b).toString());
+
     for (const n of fosVariantNotations) {
       const root = init_dataset(n);
       let seed = 42;

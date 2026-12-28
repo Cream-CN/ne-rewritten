@@ -22,6 +22,10 @@ const configs: { cfg: FosVersionConfig; desc: string }[] = [
         cfg: { variant: '729cut', id: 'fos729-cut', name: 'FOS729阉割版', simple_name: 'FOS729阉割', leafBase: 1 },
         desc: 'FOS729 阉割版：与 FOS729 相同骨架，但展开可展开条件不含可找元素/不可找元素的父项限制。',
     },
+    {
+        cfg: { variant: '812', id: 'fos812', name: 'FOS812', simple_name: 'FOS812', leafBase: 1 },
+        desc: 'FOS812（20250812）：v 阶观察第二项，2.1~2.5 循环含可做次序列判定、链节余项、祖父余项、预根与 2.4.3 两种展开分支、3.1①②③ 余项提前及 3.3 重合加法返回。',
+    },
 ];
 
 const built = configs.map(({ cfg, desc }) => makeFosNotationDef(cfg, category_fos_variants.id, desc));
@@ -29,6 +33,7 @@ const built = configs.map(({ cfg, desc }) => makeFosNotationDef(cfg, category_fo
 export const Z_FOS: NotationDefinition<RootExpr> = built[0].notation;
 export const FOS729: NotationDefinition<RootExpr> = built[1].notation;
 export const FOS729_CUT: NotationDefinition<RootExpr> = built[2].notation;
+export const FOS812: NotationDefinition<RootExpr> = built[3].notation;
 
 export const fosVariantNotations = built.map((b) => b.notation);
 export const fosVariantEngines: FosEngineHandle[] = built.map((b) => b.engine);
