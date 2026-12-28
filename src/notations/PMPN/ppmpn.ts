@@ -672,6 +672,13 @@ export const ppConfigs: PPConfig[] = [
     is0312: true, u: false, s: false, m: false,
     description: 'pPMPN 20260312 更新版：同阶项按逗号数、双逗号项(c=2)判定给定项、提升项无条件按给定项祖先判定且 c=2 保持提升 c=1 取消提升，δ 坐标差。',
   },
+  {
+    id: 'uppmpn',
+    name: 'upPMPN',
+    simple_name: 'upPMPN',
+    is0312: false, u: true, s: false, m: false,
+    description: 'uniformized pPMPN：采用 (0)(,1\',1,,1)... 极限式及 (1,1)2→r(1,1)1、(1,b+2)k→r(y,b+1)k 左腿项规则。',
+  },
 ];
 
 export const ppNotations = ppConfigs.map((c) => createPPNotation(c, category_ppmpn.id));

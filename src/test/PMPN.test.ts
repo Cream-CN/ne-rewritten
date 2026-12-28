@@ -32,6 +32,9 @@ describe('PMPN family (0209 / 0312 / u / s / M combinations and hPMPN)', () => {
     expect(d(ppNotations[0].FS('Limit', 0))).toBe('(0)');
     expect(d(ppNotations[0].FS('Limit', 1))).toBe('(0)(,1,,1)');
     expect(d(ppNotations[0].FS('Limit', 2))).toBe("(0)(,1,,1)(,2,,2',2,,2)");
+    const up = ppNotations.find((n) => n.id === 'uppmpn')!;
+    expect(d(up.FS('Limit', 1))).toBe("(0)(,1',1,,1)");
+    expect(d(up.FS('Limit', 2))).toBe("(0)(,1',1,,1)(,2',2,,2',2,,2)");
   });
 
   it('produces strictly increasing fundamental sequences below limit expressions and roundtrips FS outputs', () => {
@@ -59,6 +62,7 @@ describe('PMPN family (0209 / 0312 / u / s / M combinations and hPMPN)', () => {
     const byId = Object.fromEntries(ppNotations.map((n) => [n.id, n]));
     const witnesses: [string, string, string, number][] = [
       ['ppmpn-20260209', 'ppmpn-20260312', '(0)(,1,,1)(,,2)(,1,,,2)', 1],
+      ['ppmpn-20260209', 'uppmpn', "(0)(,',1',1)(,1,,1',2)", 1],
     ];
     for (const [ia, ib, s, idx] of witnesses) {
       const A = byId[ia], B = byId[ib];
