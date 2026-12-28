@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FOSnn_20240224 } from '@/notations/FOS/fosnn';
+import { FOSnn_20240224, FOSnn_20240228 } from '@/notations/FOS/fosnn';
 
-describe.each([FOSnn_20240224])('$id', (notation) => {
+describe.each([FOSnn_20240224, FOSnn_20240228])('$id', (notation) => {
     const displayObj = notation.display as Exclude<typeof notation.display, Function>;
     const from = displayObj.from_display!;
     const show = displayObj.plain;
@@ -41,7 +41,7 @@ describe.each([FOSnn_20240224])('$id', (notation) => {
     });
 });
 
-describe.each([FOSnn_20240224])('$id 基本列性质', (notation) => {
+describe.each([FOSnn_20240224, FOSnn_20240228])('$id 基本列性质', (notation) => {
     it('FS_equiv 首项小于原式', () => {
         const e = from0(notation, '(0,1,(0,1))');
         for (const key of Object.keys(notation.FS_equiv ?? {})) {
