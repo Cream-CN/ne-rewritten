@@ -30,6 +30,10 @@ const configs: { cfg: FosVersionConfig; desc: string }[] = [
         cfg: { variant: '910', id: 'fos910', name: 'FOS910', simple_name: 'FOS910', leafBase: 1 },
         desc: 'FOS910（20250910）：PS_k 判定 s、链节余项、祖父余项、psd 根集余项与内坏根层级查找、3.1 余项提前及 3.3①② 重合加法返回。',
     },
+    {
+        cfg: { variant: '911', id: 'fos911', name: 'FOS911', simple_name: 'FOS911', leafBase: 1 },
+        desc: 'FOS911（20250911）：在 FOS910 基础上增加 2.1 忽略 s-1 阶余项、2.4.1 找不到 p 时跳到 2.5、2.4.2 记录后继阶数 n_s，以及新版 3.3 左腿规则。',
+    },
 ];
 
 const built = configs.map(({ cfg, desc }) => makeFosNotationDef(cfg, category_fos_variants.id, desc));
@@ -39,6 +43,7 @@ export const FOS729: NotationDefinition<RootExpr> = built[1].notation;
 export const FOS729_CUT: NotationDefinition<RootExpr> = built[2].notation;
 export const FOS812: NotationDefinition<RootExpr> = built[3].notation;
 export const FOS910: NotationDefinition<RootExpr> = built[4].notation;
+export const FOS911: NotationDefinition<RootExpr> = built[5].notation;
 
 export const fosVariantNotations = built.map((b) => b.notation);
 export const fosVariantEngines: FosEngineHandle[] = built.map((b) => b.engine);
