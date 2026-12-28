@@ -62,6 +62,7 @@ describe('PMPN family (0209 / 0312 / u / s / M combinations and hPMPN)', () => {
     const byId = Object.fromEntries(ppNotations.map((n) => [n.id, n]));
     const witnesses: [string, string, string, number][] = [
       ['ppmpn-20260209', 'ppmpn-20260312', '(0)(,1,,1)(,,2)(,1,,,2)', 1],
+      ['ppmpn-20260209', 'sppmpn', "(,2,,2',2,,2)(,2',1)(,2,,2',1',,1)(,1,,1',2)", 1],
       ['ppmpn-20260209', 'uppmpn', "(0)(,',1',1)(,1,,1',2)", 1],
     ];
     for (const [ia, ib, s, idx] of witnesses) {

@@ -679,6 +679,13 @@ export const ppConfigs: PPConfig[] = [
     is0312: false, u: true, s: false, m: false,
     description: 'uniformized pPMPN：采用 (0)(,1\',1,,1)... 极限式及 (1,1)2→r(1,1)1、(1,b+2)k→r(y,b+1)k 左腿项规则。',
   },
+  {
+    id: 'sppmpn',
+    name: 'spPMPN',
+    simple_name: 'spPMPN',
+    is0312: false, u: false, s: true, m: false,
+    description: 'subsequencified pPMPN：删去 C(末项)>ω² 且 r=1 的特殊双逗号复制规则。',
+  },
 ];
 
 export const ppNotations = ppConfigs.map((c) => createPPNotation(c, category_ppmpn.id));
