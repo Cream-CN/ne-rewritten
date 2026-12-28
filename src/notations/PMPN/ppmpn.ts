@@ -700,6 +700,13 @@ export const ppConfigs: PPConfig[] = [
     is0312: false, u: true, s: true, m: false,
     description: 'upPMPN + spPMPN 组合变体（u 极限式/左腿规则 + s 删除 C(末项)>ω² 复制规则）。',
   },
+  {
+    id: 'mspmpn',
+    name: 'MspPMPN',
+    simple_name: 'MspPMPN',
+    is0312: false, u: false, s: true, m: true,
+    description: 'MpPMPN + spPMPN 组合变体（M 根项/末列改动 + s 删除特殊复制规则）。',
+  },
 ];
 
 export const ppNotations = ppConfigs.map((c) => createPPNotation(c, category_ppmpn.id));
