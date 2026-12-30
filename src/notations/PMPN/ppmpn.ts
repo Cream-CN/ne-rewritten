@@ -588,15 +588,25 @@ function fallbackStructPP(a: PColumn[], index: number, cfg: PPConfig, colIdx?: n
   const lastCol = out[targetIdx];
   const positions = positionKeysOfCol(lastCol, 'p');
   if (positions.length === 0) return predecessorPP(a, cfg);
-  const topPos = positions[positions.length - 1];
-  const topItems = lastCol.filter((it) => it.a === topPos.a && it.b === topPos.b);
-  const rawVTop = positionValueON(topItems);
-  const vTopLim = rawVTop.isLimit() ? rawVTop : new ON(rawVTop.terms.filter((t) => !t.e.isZero()).map((t) => ({ ...t })));
-  if (!vTopLim.isLimit()) return predecessorPP(a, cfg);
+  // 列按位从最高位起比较；基本列应变化最靠前(最低位)的“极限位值”。
+  // 位值的 ON 可能带有限尾项（后继），剥掉 c=0 项后的极限部分仍可作为共尾变化对象。
+  let targetPos: { a: number; b: number; posO: number[] } | null = null;
+  let targetValue: ON | null = null;
+  for (const pos of positions) {
+    const items = lastCol.filter((it) => it.a === pos.a && it.b === pos.b);
+    const raw = positionValueON(items);
+    const lim = raw.isLimit() ? raw : new ON(raw.terms.filter((t) => !t.e.isZero()).map((t) => ({ ...t })));
+    if (lim.isLimit()) {
+      targetPos = pos;
+      targetValue = lim;
+      break;
+    }
+  }
+  if (!targetPos || !targetValue) return predecessorPP(a, cfg);
   const cfgOffset = (cfg.is0312 ? 2 : 0) + (cfg.u ? 4 : 0) + (cfg.s ? 8 : 0) + (cfg.m ? 16 : 0);
-  const rebuilt = itemsAtPosFromON(fsOrdinal(vTopLim, index + cfgOffset), topPos.a, topPos.b);
+  const rebuilt = itemsAtPosFromON(fsOrdinal(targetValue, index + cfgOffset), targetPos.a, targetPos.b);
   if (rebuilt.length === 0) return predecessorPP(a, cfg);
-  out[targetIdx] = [...lastCol.filter((it) => !(it.a === topPos.a && it.b === topPos.b)).map(cloneItem), ...rebuilt];
+  out[targetIdx] = [...lastCol.filter((it) => !(it.a === targetPos!.a && it.b === targetPos!.b)).map(cloneItem), ...rebuilt];
   sortColumnInPlace(out[targetIdx], 'p');
   return out;
 }
@@ -622,12 +632,10 @@ export function comparePMPForward(a: PExpr, b: PExpr): number {
 }
 
 function fsPPForward(a: PExpr, index: number, cfg: PPConfig): PExpr {
-  const i = Math.max(0, Math.floor(index));
-  if (a === 'Limit') return infinityFSFor(cfg, i);
-  if (!isLimitPP(a, cfg)) return predecessorPP(a, cfg);
-  const firstCol = a.findIndex((c) => c.length > 0);
-  if (firstCol < 0) return predecessorPP(a, cfg);
-  return fallbackStructPP(a, i, cfg, firstCol);
+  // 外层列序虽然从首列开始比较，但一列本身是一个有限的良序块；
+  // 极限只能来自“最末列内某个位值”的极限（或末列为空时借位），
+  // 不能拿首列这个最高有效位当极限位去展开。
+  return fsPP(a, index, cfg);
 }
 
 export function createPPNotation(cfg: PPConfig, categoryId: string, forwardCompare = false): NotationDefinition<PExpr> {
