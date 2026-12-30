@@ -634,14 +634,25 @@ function fallbackStructHP(a: PColumn[], index: number): PColumn[] {
   const lastCol = out[out.length - 1];
   const positions = positionKeysH(lastCol);
   if (positions.length === 0) return predecessorHP(a);
-  const topPos = positions[positions.length - 1];
-  const topItems = lastCol.filter((it) => it.a === topPos.a && it.b === topPos.b);
-  const rawVTop = positionValueONHP(topItems);
-  const vTopLim = rawVTop.isLimit() ? rawVTop : new ON(rawVTop.terms.filter((t) => !t.e.isZero()).map((t) => ({ ...t })));
-  if (!vTopLim.isLimit()) return predecessorHP(a);
-  const rebuilt = itemsAtPosHP(fsOrdinal(vTopLim, index), topPos.a, topPos.b);
+  // 列按位从大到小比较；基本列变化最低位中第一个有极限部分的位值：
+  // 最高位可能只是有限数(如 (1,2) 上只有 c=0,v=1)，真正的极限在更低位；
+  // 位值 ON 带有限尾项时先剥掉 c=0 项取极限部分再展开。
+  let targetPos: { a: number; b: number; posO: number[] } | null = null;
+  let targetValue: ON | null = null;
+  for (const pos of positions) {
+    const items = lastCol.filter((it) => it.a === pos.a && it.b === pos.b);
+    const raw = positionValueONHP(items);
+    const lim = raw.isLimit() ? raw : new ON(raw.terms.filter((t) => !t.e.isZero()).map((t) => ({ ...t })));
+    if (lim.isLimit()) {
+      targetPos = pos;
+      targetValue = lim;
+      break;
+    }
+  }
+  if (!targetPos || !targetValue) return predecessorHP(a);
+  const rebuilt = itemsAtPosHP(fsOrdinal(targetValue, index), targetPos.a, targetPos.b);
   if (rebuilt.length === 0) return predecessorHP(a);
-  out[out.length - 1] = [...lastCol.filter((it) => !(it.a === topPos.a && it.b === topPos.b)).map(cloneItem), ...rebuilt];
+  out[out.length - 1] = [...lastCol.filter((it) => !(it.a === targetPos!.a && it.b === targetPos!.b)).map(cloneItem), ...rebuilt];
   sortColumnInPlace(out[out.length - 1], 'h');
   return out;
 }
