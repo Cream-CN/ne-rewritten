@@ -27,7 +27,9 @@ export interface TreeNode<T> {
 }
 
 function array_pos<T>(node: TreeNode<T>): number {
-    return node.index - node.parent!.children[0].index;
+    // 节点可能因“把下一项收作首子”的展开而从原兄弟数组移除，index 不再连续；
+    // 用实际数组下标定位，避免 index 差值产生错位。
+    return node.parent!.children.indexOf(node);
 }
 
 /** 创建树节点，自动计算 path。 */

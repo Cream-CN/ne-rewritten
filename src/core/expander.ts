@@ -1,4 +1,4 @@
-import { append_sibling, get_bound, prepend_child, TreeNode } from '@/core/tree.ts';
+import { append_sibling, find_next, get_bound, prepend_child, TreeNode } from '@/core/tree.ts';
 import { FsTrialExpansionError } from '@/core/errors.ts';
 import { resolve_FS } from '@/core/fs_variants.ts';
 import { NotationDefinition, resolve_display, run_debug_verification } from '@/notation-definition.ts';
@@ -54,6 +54,35 @@ function generate_fs<T>(node: TreeNode<T>, ctx: ExpandCtx<T>, bound: T | undefin
     }
 }
 
+
+/** 重新计算 node 及其子树的 path（移动已有节点后路径会变化）。 */
+function refresh_paths<T>(node: TreeNode<T>): void {
+    const p = node.parent;
+    node.path = p ? (p.path ? p.path + ',' + node.index : '' + node.index) : '';
+    for (const child of node.children) refresh_paths(child);
+}
+
+/**
+ * 后继节点展开时，若前驱恰好已经是列表中的下一项，不再重复插入同值节点；
+ * 若当前节点还没有子节点，则把下一项原样收作首子（先根序列完全不变），
+ * 让点击“展开”在视觉上确实把该项展开成下一层，而不是点了没反应。
+ * 返回被收编的已有节点；结构不允许时返回 undefined。
+ */
+function adopt_bound_as_child<T>(node: TreeNode<T>, next: TreeNode<T>, result_expr: T, ctx: ExpandCtx<T>): TreeNode<T> | undefined {
+    if (node.children.length > 0) return undefined;
+    if (ctx.notation.compare(next.expr, result_expr) !== 0) return undefined;
+    const old_parent = next.parent;
+    if (!old_parent) return undefined;
+    const pos = old_parent.children.indexOf(next);
+    if (pos < 0) return undefined;
+    old_parent.children.splice(pos, 1);
+    next.parent = node;
+    next.index = (node.children[0]?.index ?? 1) - 1;
+    node.children.unshift(next);
+    refresh_paths(next);
+    return next;
+}
+
 /**
  * 只"展开一次": 计算 node 越过其列表下一项(bound)的下一个 FS 项并插入。
  *
@@ -64,7 +93,13 @@ function generate_fs<T>(node: TreeNode<T>, ctx: ExpandCtx<T>, bound: T | undefin
  * 无法展开时返回 undefined(此时上层链停住): 非 limit 后继只能展开出 x 一次、
  * 0 不能展开、或结果不在 bound 之上(病态 gap 视同无法展开; 守卫仅防页面卡死)。
  */
-function expand_single<T>(node: TreeNode<T>, ctx: ExpandCtx<T>, as_sibling: boolean): TreeNode<T> | undefined {
+interface ExpandStep<T> {
+    node: TreeNode<T>;
+    /** false 表示只是把已在下一项的节点收作首子，没有新插入节点。 */
+    fresh: boolean;
+}
+
+function expand_single<T>(node: TreeNode<T>, ctx: ExpandCtx<T>, as_sibling: boolean): ExpandStep<T> | undefined {
     const { notation, fs } = ctx;
     const bound = get_bound(node);
 
@@ -74,7 +109,16 @@ function expand_single<T>(node: TreeNode<T>, ctx: ExpandCtx<T>, as_sibling: bool
     } else {
         result_expr = fs(node.expr, 0);
         if (notation.compare(result_expr, node.expr) >= 0) return;
-        if (bound !== undefined && notation.compare(result_expr, bound) <= 0) return;
+        if (bound !== undefined && notation.compare(result_expr, bound) <= 0) {
+            if (notation.compare(result_expr, bound) === 0) {
+                const next = find_next(node, 0);
+                if (next) {
+                    const adopted = adopt_bound_as_child(node, next, result_expr, ctx);
+                    if (adopted) return { node: adopted, fresh: false };
+                }
+            }
+            return;
+        }
     }
 
     // debug_verification(仅该记号定义时生效): 校验失败仅打印警告, 节点照常创建。
@@ -91,9 +135,11 @@ function expand_single<T>(node: TreeNode<T>, ctx: ExpandCtx<T>, as_sibling: bool
         }
     }
 
-    const new_node = as_sibling ? append_sibling(node, result_expr) : prepend_child(node, result_expr);
+    const new_node = as_sibling && node.children.length === 0
+        ? append_sibling(node, result_expr)
+        : prepend_child(node, result_expr);
     dispatch_pending(node, new_node, result_expr, notation);
-    return new_node;
+    return { node: new_node, fresh: true };
 }
 
 /**
@@ -154,11 +200,17 @@ function expand_tier_impl<T>(
     tier: number,
     as_sibling: boolean,
 ): TreeNode<T> | undefined {
-    const new_node = expand_single(node, ctx, as_sibling);
-    if (!new_node) return;
+    // 已有子节点的非叶子节点，其列表下一项是首个子节点；此时只能作为首子插到
+    // 该子节点之前，不能追加为原节点的兄弟（追加兄弟会落到整棵子树之后）。
+    const inserted_as_sibling = as_sibling && node.children.length === 0;
+    const step = expand_single(node, ctx, inserted_as_sibling);
+    if (!step) return;
+    const new_node = step.node;
 
-    if (tier > 0) {
-        const next_as_sibling = as_sibling || node.children.length === 1;
+    // 收编已有节点时不再继续把它当成“刚插入的叶子”做兄弟链递归：
+    // 它可能本身带着子树，继续追加兄弟会破坏先根严格递减。
+    if (step.fresh && tier > 0) {
+        const next_as_sibling = inserted_as_sibling || node.children.length === 1;
         expand_tier_impl(new_node, ctx, tier, next_as_sibling);
         if (tier > 1) {
             if (new_node.children.length > 0) {
@@ -184,8 +236,9 @@ export function expand_item<T>(
 ): TreeNode<T> | undefined {
     const ctx = make_ctx(notation, variant);
     const parent = node.parent;
-    // 兄弟展开的入口条件: node 是其父的末子, 且父本身不是根(存在可插入的兄弟位置)。
-    const as_sibling = parent?.parent !== null && is_last_child(node);
+    // 兄弟展开的入口条件: node 是其父的末子且没有子节点, 且父本身不是根(存在可插入的兄弟位置)。
+    // 若 node 已有子节点, 列表下一项是它的首子, 只能作为首子插入。
+    const as_sibling = parent?.parent !== null && is_last_child(node) && node.children.length === 0;
     return expand_tier_impl(node, ctx, tier, as_sibling);
 }
 
