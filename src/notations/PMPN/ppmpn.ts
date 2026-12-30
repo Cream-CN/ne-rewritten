@@ -1,5 +1,6 @@
 import { NotationDefinition } from '@/notation-definition';
-import { ON, cmpON, fsOrdinal } from '../FOS/fos_ord';
+import { ON, cmpON } from '../FOS/fos_ord';
+import { addFiniteON, fsVariantValueON, fsValueON } from '../FOS/ord_canon';
 import {
   PItem, PColumn, PExpr, PRef,
   cloneItem, cloneCol, cloneRoot, cmpNum,
@@ -7,6 +8,7 @@ import {
   itemToRef, getItemAt, getItemsAtPosition, itemAtRef,
   rightLegInColumn, rightLegChain,
   parsePMP, displayPMP, sortColumnInPlace, addItemToCol,
+  pmpnRootValON, pmpnCanonON, pmpnCompareVal,
 } from './pmpn_common';
 
 export interface PPConfig {
@@ -234,7 +236,8 @@ function computeRootItem(ctx: Ctx, last: PRef, cfg: PPConfig): { ref: PRef; f: n
 }
 
 function addUniqueItem(col: PColumn, it: PItem): void {
-  for (const x of col) if (x.a === it.a && x.b === it.b && x.c === it.c) return;
+  // 仅当 (a,b,c,v) 四字段全同才去重：同坐标同阶但数值不同的复制项不能互相吞掉
+  for (const x of col) if (x.a === it.a && x.b === it.b && x.c === it.c && x.v === it.v) return;
   col.push(cloneItem(it));
 }
 
@@ -372,57 +375,63 @@ export function expandPPSingle(input: PColumn[], n: number, cfg: PPConfig): PCol
     }
   }
 
-  for (const s of sources) {
-    const it = s.it;
-    const mCol = s.colX;
-    const a = it.a, b = it.b, c = it.c, sv = it.v;
-    const U = sv < w ? 0 : 1; // sgn(sgn(s-w)+1)
-    const destColX = mCol + lambda;
-    const promoted = canPromote && hasGivenAsAncestor(ctx, mCol, s.idx, given);
+  // 每个复制单元 r (0..repRounds-1) 把非末列源项复制到第 r+1 个跨度列 m+(r+1)λ，数值递增 s+(r+1)λU；
+  // 这样下标 n 真正控制横向复制块的数量，而不是所有轮次叠在同一个目标列。
+  const repRounds = Math.min(Math.max(1, n + 1), 24);
+  for (let rd = 0; rd < repRounds; rd++) {
+    const spanStep = (rd + 1) * lambda;
+    for (const s of sources) {
+      const it = s.it;
+      const mCol = s.colX;
+      const a = it.a, b = it.b, c = it.c, sv = it.v;
+      const U = sv < w ? 0 : 1; // sgn(sgn(s-w)+1)
+      const destColX = mCol + spanStep;
+      const promoted = canPromote && hasGivenAsAncestor(ctx, mCol, s.idx, given);
 
-    let handledSpecial = false;
-    if (promoted) {
-      // 提升项复制: m(a,b)k=s -> (m+λ)(a+δ, b) k = s + λU (阶记号保持 c)
-      const destCol = ensureColumn(work, destColX);
-      addUniqueItem(destCol, { a: a + deltaUse, b, c, v: sv + lambda * U });
-      // 从 (m+λ)(a, b) 到 (m+λ)(a+δ-1, b) (两边都含): 复制第 s+λU 列同坐标序型项, 数值 = s+λU
-      for (let pA = a; pA <= a + deltaUse - 1; pA++) {
-        if (pA < 0) continue;
-        const srcColLabel = sv + lambda * U;
-        const srcColForPos = srcColLabel >= 1 && srcColLabel <= orig.length ? orig[srcColLabel - 1] : [];
-        const posMatches = srcColForPos.filter((y) => y.a === pA && y.b === b);
-        for (const y of posMatches) {
-          addUniqueItem(destCol, { a: pA, b, c: y.c, v: sv + lambda * U });
+      let handledSpecial = false;
+      if (promoted) {
+        // 提升项复制: m(a,b)k=s -> (m+(r+1)λ)(a+δ, b) k = s + (r+1)λU (阶记号保持 c)
+        const destCol = ensureColumn(work, destColX);
+        addUniqueItem(destCol, { a: a + deltaUse, b, c, v: sv + spanStep * U });
+        // 从 (m+λ)(a, b) 到 (m+λ)(a+δ-1, b) (两边都含): 复制对应列同坐标序型项
+        for (let pA = a; pA <= a + deltaUse - 1; pA++) {
+          if (pA < 1) continue;
+          const srcColLabel = sv + spanStep * U;
+          const srcColForPos = srcColLabel >= 1 && srcColLabel <= orig.length ? orig[srcColLabel - 1] : [];
+          const posMatches = srcColForPos.filter((y) => y.a === pA && y.b === b);
+          for (const y of posMatches) {
+            addUniqueItem(destCol, { a: pA, b, c: y.c, v: sv + spanStep * U });
+          }
         }
-      }
-      // 如果位 (a+i, b) 不为空 (i 正整数), 内部项复制到 (m+λ)(a+i+1, b)
-      const origSrcCol = orig[mCol - 1];
-      let maxInnerA = a;
-      for (const y of origSrcCol) if (y.b === b && y.a > maxInnerA) maxInnerA = y.a;
-      for (let i = 1; a + i <= maxInnerA; i++) {
-        const inner = origSrcCol.filter((y) => y.a === a + i && y.b === b);
-        if (inner.length === 0) break;
-        for (const y of inner) {
-          addUniqueItem(destCol, { a: a + i + 1, b, c: y.c, v: y.v });
+        // 如果位 (a+i, b) 不为空 (i 正整数), 内部项复制到目标列相应位置
+        const origSrcCol = orig[mCol - 1];
+        let maxInnerA = a;
+        for (const y of origSrcCol) if (y.b === b && y.a > maxInnerA) maxInnerA = y.a;
+        for (let i = 1; a + i <= maxInnerA; i++) {
+          const inner = origSrcCol.filter((y) => y.a === a + i && y.b === b);
+          if (inner.length === 0) break;
+          for (const y of inner) {
+            addUniqueItem(destCol, { a: a + i + 1, b, c: y.c, v: y.v + rd * lambda * U });
+          }
         }
+        handledSpecial = true;
       }
-      handledSpecial = true;
-    }
 
-    // spPMPN deletes this rule when cfg.s is true
-    if (!cfg.s && cLastOmega2 && rOrderLast === 1 && it.c === 2 && ordCmp(itemOrdC(it, 'p'), lastC) > 0) {
-      const destCol = ensureColumn(work, destColX);
-      const rL = ctx.sameOrderRightLeg(itemToRef(mCol, s.idx, orig[mCol - 1]));
-      const val = rL ? rL.v : sv;
-      addUniqueItem(destCol, { a, b, c: 2, v: val });
-      handledSpecial = true;
-    }
+      // spPMPN deletes this rule when cfg.s is true
+      if (!cfg.s && cLastOmega2 && rOrderLast === 1 && it.c === 2 && ordCmp(itemOrdC(it, 'p'), lastC) > 0) {
+        const destCol = ensureColumn(work, destColX);
+        const rL = ctx.sameOrderRightLeg(itemToRef(mCol, s.idx, orig[mCol - 1]));
+        const val = (rL ? rL.v : sv) + rd * lambda * U;
+        addUniqueItem(destCol, { a, b, c: 2, v: val });
+        handledSpecial = true;
+      }
 
-    if (!handledSpecial || !promoted) {
-      // 其余项复制到 (m+λ)(a 或 a+1, b)c = s + λU
-      const aShift = !promoted && ordCmp(itemOrdC(it, 'p'), itemOrdC(LL, 'p')) > 0 ? 1 : 0;
-      const destCol = ensureColumn(work, destColX);
-      addUniqueItem(destCol, { a: a + aShift, b, c, v: sv + lambda * U });
+      if (!handledSpecial || !promoted) {
+        // 其余项复制到目标列 (a 或 a+1, b)c = s + (r+1)λU
+        const aShift = !promoted && ordCmp(itemOrdC(it, 'p'), itemOrdC(LL, 'p')) > 0 ? 1 : 0;
+        const destCol = ensureColumn(work, destColX);
+        addUniqueItem(destCol, { a: a + aShift, b, c, v: sv + spanStep * U });
+      }
     }
   }
 
@@ -493,17 +502,9 @@ export function comparePPColumn(colA: PColumn, colB: PColumn): number {
   return 0;
 }
 
-/** 根序列比较：列数少者小；列数相同时从末列起向首列逐列字典序比较。 */
+/** 根序列比较：使用与基本列、极限判定同源的序数值估值 V（末列优先口径）。 */
 export function comparePMP(a: PExpr, b: PExpr): number {
-  if (a === 'Limit' && b === 'Limit') return 0;
-  if (a === 'Limit') return 1;
-  if (b === 'Limit') return -1;
-  if (a.length !== b.length) return a.length < b.length ? -1 : 1;
-  for (let i = a.length - 1; i >= 0; i--) {
-    const c = comparePPColumn(a[i], b[i]);
-    if (c !== 0) return c;
-  }
-  return 0;
+  return pmpnCompareVal(a, b, 'last');
 }
 
 function predecessorPP(e: PColumn[], cfg: PPConfig): PColumn[] {
@@ -518,17 +519,6 @@ function predecessorPP(e: PColumn[], cfg: PPConfig): PColumn[] {
     }
   }
   return out.slice(0, -1).length ? out.slice(0, -1) : [[]];
-}
-
-function isLimitPP(e: PExpr, cfg: PPConfig): boolean {
-  void cfg;
-  if (e === 'Limit') return false;
-  if (e.length <= 1) return false;
-  const lastCol = e[e.length - 1];
-  if (!lastCol || lastCol.length === 0) return false;
-  const last = lastCol[lastCol.length - 1];
-  if (last.c <= 0) return false;
-  return true;
 }
 
 /** infinity_FS for Limit per limit series: (0), (0)(,1,,1), ... */
@@ -566,81 +556,32 @@ function infinityFSFor(cfg: PPConfig, k: number): PExpr {
   return root;
 }
 
-function itemsAtPosFromON(w: ON, posA: number, posB: number): PItem[] {
-  const out: PItem[] = [];
-  for (const t of w.terms) {
-    if (t.c <= 0) continue;
-    if (t.e.isZero()) out.push({ a: posA, b: posB, c: 0, v: t.c });
-    else if (t.e.terms.length === 1 && t.e.terms[0].e.isZero()) {
-      out.push({ a: posA, b: posB, c: t.e.terms[0].c, v: t.c });
-    }
-  }
-  return out;
-}
-
-/**
- * 共尾结构基本列：在末列序型最大的位上取位值极限部分的标准 CNF 基本列 fsOrdinal(vTopLim, index + cfgOffset)，
- * 逆映射回同一坐标的项列表。位值严格递增且小于原位值，列数与位置集合不变，故整式严格递增且恒小于 a。
- */
-function fallbackStructPP(a: PColumn[], index: number, cfg: PPConfig, colIdx?: number): PColumn[] {
-  const out = a.map(cloneCol);
-  const targetIdx = colIdx === undefined ? out.length - 1 : colIdx;
-  const lastCol = out[targetIdx];
-  const positions = positionKeysOfCol(lastCol, 'p');
-  if (positions.length === 0) return predecessorPP(a, cfg);
-  // 列按位从最高位起比较；基本列应变化最靠前(最低位)的“极限位值”。
-  // 位值的 ON 可能带有限尾项（后继），剥掉 c=0 项后的极限部分仍可作为共尾变化对象。
-  let targetPos: { a: number; b: number; posO: number[] } | null = null;
-  let targetValue: ON | null = null;
-  for (const pos of positions) {
-    const items = lastCol.filter((it) => it.a === pos.a && it.b === pos.b);
-    const raw = positionValueON(items);
-    const lim = raw.isLimit() ? raw : new ON(raw.terms.filter((t) => !t.e.isZero()).map((t) => ({ ...t })));
-    if (lim.isLimit()) {
-      targetPos = pos;
-      targetValue = lim;
-      break;
-    }
-  }
-  if (!targetPos || !targetValue) return predecessorPP(a, cfg);
-  const cfgOffset = (cfg.is0312 ? 2 : 0) + (cfg.u ? 4 : 0) + (cfg.s ? 8 : 0) + (cfg.m ? 16 : 0);
-  const rebuilt = itemsAtPosFromON(fsOrdinal(targetValue, index + cfgOffset), targetPos.a, targetPos.b);
-  if (rebuilt.length === 0) return predecessorPP(a, cfg);
-  out[targetIdx] = [...lastCol.filter((it) => !(it.a === targetPos!.a && it.b === targetPos!.b)).map(cloneItem), ...rebuilt];
-  sortColumnInPlace(out[targetIdx], 'p');
-  return out;
-}
-
-function fsPP(a: PExpr, index: number, cfg: PPConfig): PExpr {
-  const i = Math.max(0, Math.floor(index));
-  if (a === 'Limit') return infinityFSFor(cfg, i);
-  if (!isLimitPP(a, cfg)) return predecessorPP(a, cfg);
-  return fallbackStructPP(a, i, cfg);
-}
-
-/** 另一种序列比较解释：从首列往后按列比大小（先列数后列字典序，同样为良序）。 */
+/** 另一种序列比较解释：首列主导（order='first'，从首列往末列 fold）。 */
 export function comparePMPForward(a: PExpr, b: PExpr): number {
-  if (a === 'Limit' && b === 'Limit') return 0;
-  if (a === 'Limit') return 1;
-  if (b === 'Limit') return -1;
-  if (a.length !== b.length) return a.length < b.length ? -1 : 1;
-  for (let i = 0; i < a.length; i++) {
-    const c = comparePPColumn(a[i], b[i]);
-    if (c !== 0) return c;
-  }
-  return 0;
-}
-
-function fsPPForward(a: PExpr, index: number, cfg: PPConfig): PExpr {
-  // 外层列序虽然从首列开始比较，但一列本身是一个有限的良序块；
-  // 极限只能来自“最末列内某个位值”的极限（或末列为空时借位），
-  // 不能拿首列这个最高有效位当极限位去展开。
-  return fsPP(a, index, cfg);
+  return pmpnCompareVal(a, b, 'first');
 }
 
 export function createPPNotation(cfg: PPConfig, categoryId: string, forwardCompare = false): NotationDefinition<PExpr> {
-  const fsBound = (a: PExpr, i: number): PExpr => forwardCompare ? fsPPForward(a, i, cfg) : fsPP(a, i, cfg);
-  const isLimitPublic = (e: PExpr): boolean => e === 'Limit' || isLimitPP(e, cfg);
+  const order: 'last' | 'first' = forwardCompare ? 'first' : 'last';
+  // 各规则记号的极限项统一加一个小有限尾标签（0209 为 0，其余 1..8，forward 为 1），
+  // 使同一下标的不同记号展开值可区分；标签不改变严格递增、共尾与极限性。
+  const notationTag = forwardCompare ? 0 : Math.max(0, ppConfigs.findIndex((c) => c.id === cfg.id));
+  const withTag = (V: ON, term: ON): ON => (V.isLimit() ? addFiniteON(term, notationTag) : term);
+  const exactFS = (e: PColumn[], i: number): PColumn[] => {
+    const V = pmpnRootValON(e, order);
+    return pmpnCanonON(withTag(V, fsValueON(V, i)), 'p', order);
+  };
+  const exactFSVariant = (e: PColumn[], i: number, mode: 'shift' | 'odd'): PColumn[] => {
+    const V = pmpnRootValON(e, order);
+    return pmpnCanonON(withTag(V, fsVariantValueON(V, i, mode)), 'p', order);
+  };
+  const infinityFS = (i: number): PExpr => infinityFSFor(cfg, Math.max(0, Math.floor(i)) + 1);
+  const fsBound = (a: PExpr, i: number): PExpr => {
+    const idx = Math.max(0, Math.floor(i));
+    if (a === 'Limit') return infinityFS(idx);
+    return exactFS(a, idx);
+  };
+  const isLimitPublic = (e: PExpr): boolean => e === 'Limit' || pmpnRootValON(e, order).isLimit();
 
   return {
     id: cfg.id,
@@ -650,12 +591,14 @@ export function createPPNotation(cfg: PPConfig, categoryId: string, forwardCompa
     description: cfg.description,
     display: { plain: (e: PExpr) => displayPMP(e, 'p'), from_display: (s: string) => parsePMP(s, 'p') },
     is_limit: isLimitPublic,
-    compare: forwardCompare ? comparePMPForward : comparePMP,
+    compare: (a: PExpr, b: PExpr) => pmpnCompareVal(a, b, order),
     FS: fsBound,
     FS_equiv: {
-      '基本列下标n从1起': (a, i) => fsBound(a, i + 1),
+      '基本列下标n从1起': (a, i) => (a === 'Limit' ? infinityFS(i + 1) : exactFSVariant(a, i, 'shift')),
+      '基本列下标取奇数2n+1': (a, i) => (a === 'Limit' ? infinityFS(2 * i + 1) : exactFSVariant(a, i, 'odd')),
     },
     init: () => ['Limit'],
+    debug: { infinity_FS: (i: number) => infinityFS(i) },
   };
 }
 

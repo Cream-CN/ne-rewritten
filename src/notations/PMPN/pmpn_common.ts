@@ -386,3 +386,77 @@ export function sortColumnInPlace(col: PColumn, kind: VariantKind): void {
     return x.v - y.v;
   });
 }
+
+// ---------------------------------------------------------------------------
+// Unified ordinal valuation, comparison and canonical native builder (PMPN family)
+// ---------------------------------------------------------------------------
+
+import { ON, cmpON } from '../FOS/fos_ord';
+import { stepAddON, cnfFromExponentCounts, succON } from '../FOS/ord_canon';
+
+/**
+ * 统一列值 V_col：列内各项按 (阶 c, 值 v) 贡献 ω^c·v，汇总为标准 CNF（对列内项顺序不敏感）。
+ * 与文档“位值 = Σ ω^阶·值”一致，空列值为 0。
+ */
+export function pmpnColValON(col: PColumn): ON {
+  const pairs: { d: ON; count: number }[] = [];
+  for (const it of col) {
+    const c = Math.floor(it.c), v = Math.floor(it.v);
+    if (Number.isFinite(c) && Number.isFinite(v) && c >= 0 && v > 0) {
+      pairs.push({ d: ON.nat(c), count: v });
+    }
+  }
+  return cnfFromExponentCounts(pairs);
+}
+
+/**
+ * 根序列估值 V：列间按非交换序数加法 stepAddON 折叠。
+ * - 'last'（末列优先，对应 comparePMP / compareHPM 从末列往首列比较）：先折末列、后折首列；
+ * - 'first'（首列优先，对应首列主导比较解释）：先折首列、后折末列。
+ */
+export function pmpnRootValON(e: PColumn[], order: 'last' | 'first'): ON {
+  let acc = ON.zero();
+  if (order === 'first') {
+    for (const col of e) acc = stepAddON(acc, pmpnColValON(col));
+  } else {
+    for (let j = e.length - 1; j >= 0; j--) acc = stepAddON(acc, pmpnColValON(e[j]));
+  }
+  return acc;
+}
+
+function pmpnColWithVal(v: ON, kind: VariantKind): PColumn {
+  const col: PColumn = [];
+  v.terms.forEach((t, idx) => {
+    const c = t.e.isZero() ? 0 : (t.e.isFinite() ? t.e.terms[0].c : 0);
+    const a = idx + 1;
+    const b = kind === 'h' ? 1 : 0;
+    col.push({ a, b, c, v: t.c });
+  });
+  return col;
+}
+
+/**
+ * 规范原生构造器 canon：在估值像域上满足 pmpnRootValON(pmpnCanonON(w), order) = w，
+ * 且各项坐标互不粘连，display -> from_display 往返后序数值保持不变。
+ */
+export function pmpnCanonON(w: ON, kind: VariantKind, order: 'last' | 'first'): PColumn[] {
+  if (w.isZero()) return [[]];
+  let cols: PColumn[];
+  if (w.isFinite()) {
+    const one = pmpnColWithVal(ON.nat(1), kind);
+    cols = Array.from({ length: w.terms[0].c }, () => one.map(cloneItem));
+  } else {
+    cols = [];
+    for (const t of w.terms) {
+      const col = pmpnColWithVal(succON(t.e), kind);
+      for (let k = 0; k < t.c; k++) cols.push(col.map(cloneItem));
+    }
+  }
+  if (order === 'last') cols.reverse();
+  return cols;
+}
+
+export function pmpnCompareVal(a: PExpr, b: PExpr, order: 'last' | 'first'): number {
+  if (a === 'Limit' || b === 'Limit') return a === b ? 0 : a === 'Limit' ? 1 : -1;
+  return cmpON(pmpnRootValON(a, order), pmpnRootValON(b, order));
+}
