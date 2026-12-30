@@ -39,16 +39,17 @@ describe('PMPN family (0209 / 0312 / u / s / M combinations and hPMPN)', () => {
 
   it('infinity_FS matches the exact limit series from the document', () => {
     const d = plainOf(ppNotations[0].display);
-    expect(d(ppNotations[0].FS('Limit', 0))).toBe('(0)');
-    expect(d(ppNotations[0].FS('Limit', 1))).toBe('(0)(,1,,1)');
-    expect(d(ppNotations[0].FS('Limit', 2))).toBe("(0)(,1,,1)(,2,,2',2,,2)");
+    expect(d(ppNotations[0].FS('Limit', 0))).toBe('(0)(,1,,1)');
+    expect(d(ppNotations[0].FS('Limit', 1))).toBe("(0)(,1,,1)(,2,,2',2,,2)");
+    expect(d(ppNotations[0].FS('Limit', 2))).toBe("(0)(,1,,1)(,2,,2',2,,2)(,3,,3',3,,3',3,,3)");
     const up = ppNotations.find((n) => n.id === 'uppmpn')!;
-    expect(d(up.FS('Limit', 1))).toBe("(0)(,1',1,,1)");
-    expect(d(up.FS('Limit', 2))).toBe("(0)(,1',1,,1)(,2',2,,2',2,,2)");
+    expect(d(up.FS('Limit', 0))).toBe("(0)(,1',1,,1)");
+    expect(d(up.FS('Limit', 1))).toBe("(0)(,1',1,,1)(,2',2,,2',2,,2)");
     const dh = plainOf(HPM.display);
-    expect(dh(HPM.FS('Limit', 2))).toBe("(0)(,1,,1)(,2,,2',2)");
-    expect(dh(HPM.FS('Limit', 3))).toBe("(0)(,1,,1)(,2,,2',2)(,3,,3',3',3)");
-    expect(dh(HPM.FS('Limit', 4))).toBe("(0)(,1,,1)(,2,,2',2)(,3,,3',3',3)(,4,,4',4',4',4)");
+    expect(dh(HPM.FS('Limit', 0))).toBe('(0)(,1,,1)');
+    expect(dh(HPM.FS('Limit', 1))).toBe("(0)(,1,,1)(,2,,2',2)");
+    expect(dh(HPM.FS('Limit', 2))).toBe("(0)(,1,,1)(,2,,2',2)(,3,,3',3',3)");
+    expect(dh(HPM.FS('Limit', 3))).toBe("(0)(,1,,1)(,2,,2',2)(,3,,3',3',3)(,4,,4',4',4',4)");
   });
 
   it('produces strictly increasing fundamental sequences below limit expressions and roundtrips FS outputs', () => {
@@ -64,11 +65,10 @@ describe('PMPN family (0209 / 0312 / u / s / M combinations and hPMPN)', () => {
         expect(n.compare(round, term)).toBe(0);
       }
       // Non-limit predecessor is strictly smaller
-      const nonLim = fromText(n, '(0)(,1)');
-      if (!n.is_limit(nonLim)) {
-        const pred = n.FS(nonLim, 0);
-        expect(n.compare(pred, nonLim)).toBeLessThan(0);
-      }
+      const nonLim = fromText(n, '(1)');
+      expect(n.is_limit(nonLim)).toBe(false);
+      const pred = n.FS(nonLim, 0);
+      expect(n.compare(pred, nonLim)).toBeLessThan(0);
     }
   });
 

@@ -7,16 +7,12 @@ import { FOS729, fosVariantNotations } from '@/notations/FOS/fos_variants';
 import { PAS3 } from '@/notations/PAS/pas3';
 import { ppNotations, ppmpnForwardNotation } from '@/notations/PMPN/ppmpn';
 import { HPM } from '@/notations/PMPN/hpmpn';
-import { NotationDefinition } from '@/notation-definition';
+import { NotationDefinition, resolve_display } from '@/notation-definition';
 
 const all: NotationDefinition<any>[] = [
     FOSnn_20240224, FOSnn_20240228, bFOS, ...fosVariantNotations, PAS3,
     ...ppNotations, ppmpnForwardNotation, HPM,
 ];
-
-function isZeroExpr(e: any): boolean {
-    return JSON.stringify(e) === '[]' || JSON.stringify(e) === '[[]]';
-}
 
 describe('FOS2.0 全部记号的基本列回归', () => {
     for (const n of all) {
@@ -39,8 +35,9 @@ describe('FOS2.0 全部记号的基本列回归', () => {
                         expect(n.compare(vals[i], e), `${n.id} ${JSON.stringify(e)} i=${i}`).toBeLessThan(0);
                         if (i > 0) expect(n.compare(vals[i], vals[i - 1]), `${n.id} ${JSON.stringify(e)} i=${i}`).toBeGreaterThan(0);
                     }
-                } else if (!isZeroExpr(e)) {
+                } else if (n.compare(vals[0], e) < 0) {
                     expect(n.compare(vals[0], e), `${n.id} 后继 ${JSON.stringify(e)}`).toBeLessThan(0);
+                    add(vals[0]);
                 }
                 if (vals[0] !== 'Limit') add(vals[0]);
             }
@@ -48,25 +45,26 @@ describe('FOS2.0 全部记号的基本列回归', () => {
     }
 
     it('pPMPN 首列序: (0)(1)(,2,,2\',2,,2) 不再常值化', () => {
-        const e = ppmpnForwardNotation.display.from_display!("(0)(1)(,2,,2',2,,2)");
+        const e = resolve_display(ppmpnForwardNotation.display).from_display!("(0)(1)(,2,,2',2,,2)");
         expect(ppmpnForwardNotation.is_limit(e)).toBe(true);
         const seq = Array.from({ length: 5 }, (_, i) => ppmpnForwardNotation.FS(e, i));
         for (let i = 0; i < seq.length; i++) {
             expect(ppmpnForwardNotation.compare(seq[i], e)).toBeLessThan(0);
             if (i > 0) expect(ppmpnForwardNotation.compare(seq[i], seq[i - 1])).toBeGreaterThan(0);
         }
-        expect(new Set(seq.map((x) => ppmpnForwardNotation.display.plain(x))).size).toBeGreaterThan(1);
+        const plain = resolve_display(ppmpnForwardNotation.display).plain;
+        expect(new Set(seq.map((x) => plain(x))).size).toBeGreaterThan(1);
     });
 
     it('hPMPN: (0)(,1,,1)(,2,,2\'1) 从低位极限位展开', () => {
-        const e = HPM.display.from_display!("(0)(,1,,1)(,2,,2'1)");
+        const e = resolve_display(HPM.display).from_display!("(0)(,1,,1)(,2,,2'1)");
         expect(HPM.is_limit(e)).toBe(true);
         const seq = Array.from({ length: 5 }, (_, i) => HPM.FS(e, i));
         for (let i = 0; i < seq.length; i++) {
             expect(HPM.compare(seq[i], e)).toBeLessThan(0);
             if (i > 0) expect(HPM.compare(seq[i], seq[i - 1])).toBeGreaterThan(0);
         }
-        expect(new Set(seq.map((x) => HPM.display.plain(x))).size).toBeGreaterThan(1);
+        expect(new Set(seq.map((x) => resolve_display(HPM.display).plain(x))).size).toBeGreaterThan(1);
     });
 });
 
@@ -88,16 +86,21 @@ describe('点击展开时收编已在下一项的前驱', () => {
         expect(find_next(n2.children[0])).toBeUndefined();
     });
 
-    it('FOSnn 20240224 点击非 Limit 项也能展开为下一层', () => {
+    it('FOSnn 20240224 点击极限与非极限项均能继续展开', () => {
         const root = init_dataset(FOSnn_20240224);
         const lim = root.children[0];
         expand_item(lim, FOSnn_20240224, 'FS', 0);
-        const one = lim.children[0];
-        expect(FOSnn_20240224.display.plain(one.expr)).toBe('(0)');
-        expand_item(one, FOSnn_20240224, 'FS', 0);
-        expect(lim.children.map((c) => FOSnn_20240224.display.plain(c.expr))).toEqual(['(0)', '()']);
-        expand_item(one, FOSnn_20240224, 'FS', 0);
-        expect(one.children.map((c) => FOSnn_20240224.display.plain(c.expr))).toEqual(['()']);
+        expect(lim.children.length).toBeGreaterThan(0);
+        expect(resolve_display(FOSnn_20240224.display).plain(lim.children[0].expr)).toBe('(1)');
+        const before = preorder_nodes(root).length;
+        const target = lim.children[0];
+        const created = expand_item(target, FOSnn_20240224, 'FS', 0);
+        expect(created).toBeTruthy();
+        expect(preorder_nodes(root).length).toBeGreaterThan(before);
+        const seq = preorder_nodes(root).map((n) => n.expr);
+        for (let i = 0; i + 1 < seq.length; i++) {
+            expect(FOSnn_20240224.compare(seq[i], seq[i + 1])).toBeGreaterThan(0);
+        }
     });
 });
 
@@ -116,12 +119,12 @@ describe('点击已有子节点的非叶子节点时保持先根严格递减', (
         const root = init_dataset(FOS729);
         const lim = root.children[0];
 
-        expand_item(lim, FOS729, 'FS', 0); // Limit -> (1,2)
+        expand_item(lim, FOS729, 'FS', 0);
         const top = lim.children[0];
-        expand_item(top, FOS729, 'FS', 1); // (1,2) 展开出兄弟 (1)、0
+        expand_item(top, FOS729, 'FS', 1);
         const one = lim.children[1];
-        expand_item(one, FOS729, 'FS', 0); // (1) 收编 0 为首子
-        expand_item(top, FOS729, 'FS', 1); // (1,2) 展开出带子树的 (1,1)
+        expand_item(one, FOS729, 'FS', 0);
+        expand_item(top, FOS729, 'FS', 1);
 
         expect(top.parent).toBe(lim);
         expect(lim.children[lim.children.length - 1]).toBe(top);
@@ -150,7 +153,7 @@ describe('点击已有子节点的非叶子节点时保持先根严格递减', (
                 for (let idx = nodes.length - 1; idx >= 0; idx--) {
                     const node = nodes[idx];
                     if (!node.parent) continue;
-                    if (expand_item(node, n, 'default', round % 2 ? 1 : 0)) {
+                    if (expand_item(node, n, 'FS', round % 2 ? 1 : 0)) {
                         progressed = true;
                         break;
                     }

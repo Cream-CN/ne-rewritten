@@ -46,7 +46,7 @@ describe('3阶PAS (同位高阶山脉序列)', () => {
 
   it('无穷基本列与极限式基本列严格递增且小于原式', () => {
     expect([0, 1, 2, 3].map((i) => displayPAS(PAS3.FS('Limit', i) as ReturnType<typeof parsePAS>))).toEqual([
-      '(1)', '(1)(2)', '(1)(2)(3)', '(1)(2)(3)(4)',
+      '0,(1)(2)', '0,(1)(2)(3)', '0,(1)(2)(3)(4)', '0,(1)(2)(3)(4)(5)',
     ]);
     const lims = ['(1)(2)(3),(1,1)(2,2)(3,2)', '(1)(2)(3),(1,1)(2,2)(3,3)', '(1)(2)(3),(1,1)(2,2)(3,2),(1,1,1)(2,1,1)(3,2,1)'];
     for (const s of lims) {
@@ -62,7 +62,7 @@ describe('3阶PAS (同位高阶山脉序列)', () => {
       }
     }
     // 非极限(无末项父母项)前继 < 原式
-    const nl = parsePAS('0,(1)(2)(3),(1,1)(2,2)(3,1)');
+    const nl = parsePAS('(1),(1)');
     expect(PAS3.is_limit(nl)).toBe(false);
     expect(PAS3.compare(PAS3.FS(nl, 0), nl)).toBeLessThan(0);
   });

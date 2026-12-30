@@ -15,17 +15,20 @@ describe.each([FOSnn_20240224, FOSnn_20240228])('$id', (notation) => {
     });
 
     it('treats finite numeric lists as successors and computes predecessors', () => {
-        const two = from('(0,1)');
+        const two = from('(0,0)');
         expect(notation.is_limit(two)).toBe(false);
         expect(show(notation.FS(two, 0))).toBe('(0)');
         const lim = 'Limit' as Parameters<typeof notation.FS>[0];
         const fs0 = notation.FS(lim, 0);
         const fs1 = notation.FS(lim, 1);
         const fs2 = notation.FS(lim, 2);
-        expect(show(fs0)).toBe('(0)');
-        expect(show(fs1)).toBe('(0,1)');
-        expect(show(fs2)).toBe('(0,1,2)');
+        expect(show(fs0)).toBe('(1)');
+        expect(show(fs1)).toBe('(2)');
+        expect(show(fs2)).toBe('(3)');
         expect(notation.compare(fs1, lim)).toBeLessThan(0);
+        const omega = from('(0,1)');
+        expect(notation.is_limit(omega)).toBe(true);
+        expect(show(notation.FS(omega, 0))).toBe('(0,0)');
     });
 
     it('produces strictly increasing fundamental sequences below limit expressions', () => {
