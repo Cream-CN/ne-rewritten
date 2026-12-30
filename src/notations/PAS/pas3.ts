@@ -1,4 +1,6 @@
 import { NotationDefinition } from '@/notation-definition';
+import { ON, cmpON } from '../FOS/fos_ord';
+import { fsVariantValueON, fsValueON, stepAddON, cnfFromExponentCounts, succON } from '../FOS/ord_canon';
 
 export type PASItem = number[]; // row label 1 = index 0 (top), larger row label = lower index
 export type PASCol = PASItem[]; // item with position 位标 1 = index 0
@@ -76,26 +78,62 @@ export function compareCol(a: PASCol, b: PASCol): number {
   return 0;
 }
 
-/** 序列比大小：按列标再位标展开为项序列，逐项用项比大小比较（字典序），不同结构再以项总数破平局。 */
+/**
+ * 序列比大小：与基本列、极限判定同源，按统一序数值估值 V_pas 的 CNF 序比较（'Limit' 最大）。
+ */
 export function comparePAS(a: PASExpr, b: PASExpr): number {
-  if (a === 'Limit' && b === 'Limit') return 0;
-  if (a === 'Limit') return 1;
-  if (b === 'Limit') return -1;
-  const flatA: PASItem[] = [];
-  const flatB: PASItem[] = [];
-  for (const c of a) for (const it of c) flatA.push(it);
-  for (const c of b) for (const it of c) flatB.push(it);
-  const n = Math.min(flatA.length, flatB.length);
-  for (let i = 0; i < n; i++) {
-    const c = compareItem(flatA[i], flatB[i]);
-    if (c !== 0) return c;
+  if (a === 'Limit' || b === 'Limit') return a === b ? 0 : a === 'Limit' ? 1 : -1;
+  return cmpON(pasRootValON(a), pasRootValON(b));
+}
+
+/**
+ * 统一列值估值：列中所有项的每个行标数值 r >= 1 贡献 ω^{r-1}，整理成标准 CNF（指数严格递减、系数合并）。
+ */
+export function pasColValON(col: PASCol): ON {
+  const pairs: { d: ON; count: number }[] = [];
+  for (const it of col) {
+    for (const r of it) {
+      if (Number.isFinite(r) && r >= 1) pairs.push({ d: ON.nat(Math.floor(r) - 1), count: 1 });
+    }
   }
-  if (flatA.length !== flatB.length) return flatA.length < flatB.length ? -1 : 1;
-  // 项序列完全相同但分列不同时按各列项数比较，保证不同表达式不返回 0
-  const ca: number[] = a.map((c) => c.length);
-  const cb: number[] = b.map((c) => c.length);
-  for (let i = 0; i < Math.min(ca.length, cb.length); i++) if (ca[i] !== cb[i]) return ca[i] < cb[i] ? -1 : 1;
-  return ca.length === cb.length ? 0 : ca.length < cb.length ? -1 : 1;
+  return cnfFromExponentCounts(pairs);
+}
+
+/** 根序列估值 V_pas：按根中列的出现顺序 fold stepAddON（空列值为 0 不改变累加值）。 */
+export function pasRootValON(e: PASCol[]): ON {
+  let acc = ON.zero();
+  for (const col of e) acc = stepAddON(acc, pasColValON(col));
+  return acc;
+}
+
+function pasColWithVal(v: ON): PASCol {
+  if (v.isZero()) return [];
+  const rows: number[] = [];
+  for (const t of v.terms) {
+    const k = t.e.isZero() ? 0 : (t.e.isFinite() ? t.e.terms[0].c : 0);
+    const r = k + 1;
+    for (let c = 0; c < t.c; c++) rows.push(r);
+  }
+  rows.sort((x, y) => y - x); // 行标数值向下非增，单一项列不被后处理删项
+  return [rows];
+}
+
+/**
+ * 规范原生构造器 canon：在估值像域上满足 pasRootValON(pasCanonON(w)) = w，
+ * 且 parsePAS(displayPAS(e)) 与 e 结构完全相同（后处理不删任何项）。
+ */
+export function pasCanonON(w: ON): PASCol[] {
+  if (w.isZero()) return [];
+  if (w.isFinite()) {
+    const one = pasColWithVal(ON.nat(1));
+    return Array.from({ length: w.terms[0].c }, () => cloneCol(one));
+  }
+  const out: PASCol[] = [];
+  for (const t of w.terms) {
+    const col = pasColWithVal(succON(t.e));
+    for (let k = 0; k < t.c; k++) out.push(cloneCol(col));
+  }
+  return out;
 }
 
 export function displayItem(it: PASItem): string {
@@ -505,6 +543,14 @@ function maxItemNotContaining(list: PASItem[], target: PASItem): PASItem {
   return best ? cloneItem(best) : (list.length ? cloneItem(list[list.length - 1]) : [1]);
 }
 
+/** 当公差为空时让复制项数值随块序号递增，避免不同复制块全等而被后处理吞掉。 */
+function appendRowValue(it: PASItem, step: number): PASItem {
+  const out = cloneItem(it);
+  if (out.length === 0) return [step + 1];
+  out[out.length - 1] += step;
+  return cleanItem(out);
+}
+
 /** Run one full expansion pass for copy count parameter n. */
 export function expandPASOnce(input: PASCol[], copyCount: number, depth = 0): PASCol[] {
   if (input.length === 0) return [];
@@ -582,14 +628,15 @@ export function expandPASOnce(input: PASCol[], copyCount: number, depth = 0): PA
     // Build segments for n-th copy: copy parameter n determines how many copy units are produced
     const segments = Math.max(1, n + 1);
     for (let seg = 0; seg < segments; seg++) {
-      const segStartLen = colItems.length;
       // One 复制单元 spans positions from (s+1 + seg*unitSpan) — define unit span by parent items after t
-      const unitSpan = Math.max(1, Math.min(parentCol.length - t + 1, parentCol.length - t + 2));
       const positionsInSeg = Math.max(1, parentCol.length - t + 1);
       for (let j = 0; j < positionsInSeg; j++) {
         // 位标 N (1-based) of the newly populated位: n_var > s
         const nLabel = colItems.length + 1; // next 位标
-        const srcIndex = t + nLabel - s - 1; // 0-based parent col index (第 t+n-s 位)
+        // 源位从第 t 位起按窗口循环取用，避免源索引耗尽后后续复制块空转
+        const winStart = Math.max(0, Math.min(parentCol.length - 1, t - 1));
+        const winLen = Math.max(1, parentCol.length - winStart);
+        const srcIndex = winStart + ((nLabel - s - 1) % winLen + winLen) % winLen;
         if (srcIndex < 0 || srcIndex >= parentCol.length) continue;
         const srcItem = cloneItem(parentCol[srcIndex]);
         const srcFlat: FlatItem = { key: `${parentColIdx}:${srcIndex}:o`, col: parentColIdx, pos: srcIndex, item: parentCol[srcIndex] };
@@ -616,7 +663,6 @@ export function expandPASOnce(input: PASCol[], copyCount: number, depth = 0): PA
         }
         colItems.push({ item: itemFinal, parentOverride: srcFlat, origPos: null });
       }
-      if (colItems.length === segStartLen) break;
     }
   }
 
@@ -687,17 +733,18 @@ export function expandPASOnce(input: PASCol[], copyCount: number, depth = 0): PA
     void kLabel;
   }
 
-  // 其他列展开 (columns before lastColIdx, or all columns other than末列):
-  // Repeat copy units `n` times for the bad-root-involving part; simplify: expand non-last columns via 位参考项 matching.
-  const out: PASCol[] = root.map(cloneCol);
+  // 其他列展开：每个复制单元独立成列插入到原列之后，避免多个块堆进同一列后
+  // 后处理把相邻块中互相包含的副本全部删掉、副本数坍缩为 1。
+  const out: PASCol[] = [];
   for (let cIdx = 0; cIdx < lastColIdx; cIdx++) {
     const origCol = root[cIdx];
-    if (origCol.length === 0) { out[cIdx] = []; continue; }
+    if (origCol.length === 0) { out.push([]); continue; }
     const isBadRegion = cIdx >= parentColIdx || (hasDingCol && cIdx >= dingColIdx) || cIdx >= Math.max(0, lastColIdx - 2);
-    if (!isBadRegion) { out[cIdx] = cloneCol(origCol); continue; }
-    const colList: PASCol = [];
+    if (!isBadRegion) { out.push(cloneCol(origCol)); continue; }
     const blocks = Math.max(1, n + 1);
+    let prevBlock: PASCol = cloneCol(origCol);
     for (let b = 0; b < blocks; b++) {
+      const blockCol: PASCol = [];
       for (let pIdx = 0; pIdx < origCol.length; pIdx++) {
         const it = origCol[pIdx];
         const ancestors = snap.ancestors({ key: `${cIdx}:${pIdx}:o`, col: cIdx, pos: pIdx, item: it });
@@ -709,18 +756,24 @@ export function expandPASOnce(input: PASCol[], copyCount: number, depth = 0): PA
           }
         }
         if (matchedK >= 0) {
-          // 展开为上一个复制单元的同位项加对应位的公差
-          const samePosPrev = b > 0 && colList.length >= origCol.length ? colList[colList.length - origCol.length] : it;
-          colList.push(cleanItem(addItem(samePosPrev, tolerances[matchedK] ?? [])));
+          const srcSame = prevBlock[Math.min(pIdx, prevBlock.length - 1)] ?? it;
+          const tol = tolerances[matchedK] ?? [];
+          let nextIt = cleanItem(addItem(srcSame, tol));
+          if (b > 0 && JSON.stringify(nextIt) === JSON.stringify(srcSame)) {
+            nextIt = appendRowValue(srcSame, b);
+          }
+          blockCol.push(nextIt);
         } else {
-          colList.push(cloneItem(it));
+          blockCol.push(b === 0 ? cloneItem(it) : cleanItem(addItem(it, [b + 1])));
         }
       }
+      const cleanedBlock = postProcessCol(blockCol);
+      prevBlock = cleanedBlock.length ? cleanedBlock : blockCol;
+      out.push(prevBlock.length ? prevBlock : cloneCol(origCol));
     }
-    out[cIdx] = postProcessCol(colList);
   }
 
-  out[lastColIdx] = postProcessCol(colItems.map((c) => c.item));
+  out.push(postProcessCol(colItems.map((c) => c.item)));
   void muItemForU;
   return postProcessRoot(out);
 }
@@ -750,90 +803,28 @@ function predecessorRoot(e: PASCol[]): PASCol[] {
   return out.slice(0, -1).map(cloneCol);
 }
 
-function isLimitPAS(e: PASExpr): boolean {
-  if (e === 'Limit') return false;
-  if (e.length <= 1) return false;
-  const lastCol = e[e.length - 1];
-  if (!lastCol || lastCol.length < 2) return false;
-  const lastItem = lastCol[lastCol.length - 1];
-  if (lastItem.length === 0) return false;
-  const snap = getParentSnapshot(e);
-  const br = snap.parentOf(e.length - 1, lastCol.length - 1);
-  return !!br;
-}
-
 function infinityFSPAS(k: number): PASExpr {
-  const m = Math.max(1, k + 1);
+  // 文档极限级数 0, (1)(2)(3)...：首列 0（空列）+ 一个含 m 项 (1)...(m) 的列，m = k+2 从 (1)(2) 起。
+  // 首项 (1) 单独估值为 1（后继序数，不适合做无穷节点的可展开子项），从 m=2 起 V_pas 均为极限序数且严格递增。
+  const m = Math.max(2, k + 2);
   const col: PASCol = [];
   for (let v = 1; v <= m; v++) col.push([v]);
-  return [col];
+  return [[], col];
 }
 
-/** 取首位项 A 的一个比 A 小的降后项 u0。 */
-function descendCandidate(A: PASItem, par: PASItem | null): PASItem {
-  if (A.length === 0) return [];
-  const cur = cloneItem(A);
-  descendOne(cur, par);
-  let u = cleanItem(cur);
-  if (u.length > 0 && compareItem(u, A) < 0) return u;
-  const shortU = A.length > 1 ? A.slice(0, -1) : (A[0] > 1 ? [A[0] - 1] : []);
-  if (shortU.length > 0 && compareItem(shortU, A) < 0) return cleanItem(shortU);
-  return [];
-}
-
-/** 生成不被前项包含的后继项：用项加法把来源项中未出现的数值插入到 prev 末尾。 */
-function appendNonContained(prev: PASItem, srcNums: number[]): PASItem {
-  const candidates = [...srcNums, 1, 2, 3, prev[0] + 1, prev[prev.length - 1] + 1];
-  for (const v of candidates) {
-    const vv = Math.max(1, Math.floor(v));
-    if (prev.includes(vv)) continue;
-    const cand = cleanItem(addItem(prev, [vv]));
-    if (cand.length > prev.length && !containsItem(prev, cand)) return cand;
-  }
-  // 理论兜底：addItem 对 prev 未含数值等价于末尾追加
-  const v = prev.length ? Math.max(...prev) + 1 : 1;
-  return cleanItem([...prev, v]);
-}
-
-/** 在列首切开的结构基本列：首项为固定降后项 u0（保证 < 原式），后续复制项以严格前缀链增长（保证对下标严格递增）。 */
-function buildStructFS(e: PASCol[], index: number): PASCol[] {
-  const snap = getParentSnapshot(e);
-  let chosenCol = -1, firstU: PASItem = [], srcItem: PASItem = [];
-  for (let ci = e.length - 1; ci >= 0; ci--) {
-    const A = e[ci][0];
-    if (!A || A.length === 0) continue;
-    const par = snap.parentOf(ci, 0)?.item ?? null;
-    const u = descendCandidate(A, par);
-    if (u.length > 0 && compareItem(u, A) < 0) {
-      chosenCol = ci; firstU = u; srcItem = par && par.length ? par : A;
-      break;
-    }
-  }
-  if (chosenCol < 0) return predecessorRoot(e);
-
-  const srcNums = srcItem.filter((x) => x >= 1);
-  const tail: PASItem[] = [cloneItem(firstU)];
-  for (let k = 1; k <= index + 1; k++) {
-    tail.push(appendNonContained(tail[tail.length - 1], srcNums));
-  }
-  const outCols: PASCol[] = [];
-  for (let ci = 0; ci < chosenCol; ci++) outCols.push(cloneCol(e[ci]));
-  outCols.push(postProcessCol(tail));
-  return outCols;
-}
+const exactFSPAS = (e: PASCol[], i: number): PASCol[] => pasCanonON(fsValueON(pasRootValON(e), i));
+const exactFSPASVariant = (e: PASCol[], i: number, mode: 'shift' | 'odd'): PASCol[] =>
+  pasCanonON(fsVariantValueON(pasRootValON(e), i, mode));
 
 function fsPAS(a: PASExpr, index: number): PASExpr {
   const i = Math.max(0, Math.floor(index));
   if (a === 'Limit') return infinityFSPAS(i);
-  if (!isLimitPAS(a)) return predecessorRoot(a);
-  return buildStructFS(a, i);
+  return exactFSPAS(a, i);
 }
 
 const fsAlterPAS = (a: PASExpr, index: number): PASExpr => {
-  const idx = Math.max(0, Math.floor(index));
-  if (a === 'Limit') return infinityFSPAS(idx + 1);
-  if (!isLimitPAS(a)) return predecessorRoot(a);
-  return buildStructFS(a, idx + 1);
+  const i = Math.max(0, Math.floor(index));
+  return a === 'Limit' ? infinityFSPAS(i + 1) : exactFSPASVariant(a, i, 'shift');
 };
 
 export const category_pas = {
@@ -855,15 +846,20 @@ export const PAS3: NotationDefinition<PASExpr> = {
   simple_name: '3阶PAS',
   category_id: 'category-pas-3',
   description:
-    '同位高阶山脉序列 3阶PAS (Progressive-mountain Apposed Sequence)。极限级数 0, (1)(2)(3)...；实现项/列比较与包含、项加法、后处理、父母项/虚拟列快照、降、末列展开1/2与扩大、其他列公差复制。',
+    '同位高阶山脉序列 3阶PAS (Progressive-mountain Apposed Sequence)。极限级数 0, (1)(2)(3)...；实现项/列比较与包含、项加法、后处理、父母项/虚拟列快照、降、末列展开1/2与扩大、其他列公差复制；基本列与极限判定统一于序数值估值。',
   display: { plain: displayPAS, from_display: (s: string) => parsePAS(s, true) },
-  is_limit: (e: PASExpr) => e === 'Limit' || isLimitPAS(e),
+  is_limit: (e: PASExpr) => e === 'Limit' || pasRootValON(e).isLimit(),
   compare: comparePAS,
   FS: fsPAS,
   FS_equiv: {
     '基本列下标n从1起': fsAlterPAS,
+    '基本列下标取奇数2n+1': (a: PASExpr, i: number) => {
+      const idx = Math.max(0, Math.floor(i));
+      return a === 'Limit' ? infinityFSPAS(2 * idx + 1) : exactFSPASVariant(a, idx, 'odd');
+    },
   },
   init: () => ['Limit'],
+  debug: { infinity_FS: infinityFSPAS },
 };
 
 export const pasNotations = [PAS3];
