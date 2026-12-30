@@ -8,74 +8,48 @@ import {
   parseFosRoot,
   childrenOf,
 } from './tree_common';
-import { ON, cmpON, addON, omegaPow, fsOrdinal, treeOfOrdLike } from './fos_ord';
+import { ON, cmpON, omegaPow } from './fos_ord';
+import { fsValueON, fsVariantValueON, stepAddON, succON } from './ord_canon';
 
 
-/** FOSnn 树项的序数值：自然数 m 与 (0,1,...,m-1) 均为有限序数 m；序列按内项 CNF 步进累加。 */
+/**
+ * FOSnn 的统一序数值估值 V：不再对 (0,1,...,m-1) 特判成自然数 m（早期草稿缩写与自然项 CNF 步进会冲突，
+ * 且特判导致 infinityFS 与 expandLimit 的估值和 compare 的估值不一致）。
+ * 内项数字 m 的值取 m+1（m=0 贡献 1），序列从 0 起按序对每项 u 做 acc = acc + ω^{stepExp(u)}（stepAddON）。
+ */
 export function ordFOSnn(t: Tree): ON {
-  if (typeof t === 'number') return ON.nat(Math.max(0, Math.floor(t)));
-  if (t.length === 0) return ON.zero();
-  let isNatArr = true;
-  for (let i = 0; i < t.length; i++) {
-    if (t[i] !== i) { isNatArr = false; break; }
-  }
-  if (isNatArr) return ON.nat(t.length);
-  let acc = ordFOSnn(t[0]);
-  for (let i = 1; i < t.length; i++) {
-    const b = ordFOSnn(t[i]);
-    if (b.isZero()) continue;
-    const p = b.isLimit() ? b : (() => {
-      const ts = b.terms.map((x) => ({ e: x.e, c: x.c }));
-      ts[ts.length - 1].c -= 1;
-      return new ON(ts.filter((x) => x.c > 0));
-    })();
-    acc = addON(acc, omegaPow(p));
-  }
+  if (typeof t === 'number') return ON.nat(Math.max(0, Math.floor(t)) + 1);
+  return ordOfListFOS(t);
+}
+
+/** 序列整体序数值：从 0 起按项序 stepAddON 累加，无自然数列特判。 */
+export function ordOfListFOS(xs: readonly Tree[]): ON {
+  let acc = ON.zero();
+  for (const x of xs) acc = stepAddON(acc, ordFOSnn(x));
   return acc;
 }
 
-function countNodesT(t: Tree): number {
-  if (typeof t === 'number') return 1;
-  return 1 + t.reduce<number>((a, x) => a + countNodesT(x), 0);
-}
-
-function treeSer(t: Tree): string {
-  return typeof t === 'number' ? String(t) : '(' + t.map(treeSer).join(',') + ')';
-}
-
-/** 严格良序比较：先比序数值，再按节点数（多者排前），最后按规范串破平局；不同树不返回 0。 */
+/** 按统一估值 V 比较（'Limit' 最大）。compare 与 is_limit、FS 同源，避免三套顺序互相打架。 */
 export function compareFOSnnStrict(a: RootExpr, b: RootExpr): number {
   if (a === 'Limit' || b === 'Limit') return a === b ? 0 : a === 'Limit' ? 1 : -1;
-  const va = ordOfListFOS(a);
-  const vb = ordOfListFOS(b);
-  const c = cmpON(va, vb);
-  if (c !== 0) return c;
-  const na = a.reduce<number>((s, x) => s + countNodesT(x), 1);
-  const nb = b.reduce<number>((s, x) => s + countNodesT(x), 1);
-  if (na !== nb) return na > nb ? 1 : -1;
-  const sa = treeSer(a);
-  const sb = treeSer(b);
-  return sa < sb ? 1 : sa > sb ? -1 : 0;
+  return cmpON(ordOfListFOS(a), ordOfListFOS(b));
 }
 
-/** 序列整体序数值：首项起按 CNF 步进累加；自然数组 (0,...,n-1) 直接为 n。 */
-export function ordOfListFOS(xs: readonly Tree[]): ON {
-  if (xs.length === 0) return ON.zero();
-  let isNatArr = true;
-  for (let i = 0; i < xs.length; i++) if (xs[i] !== i) { isNatArr = false; break; }
-  if (isNatArr) return ON.nat(xs.length);
-  let acc = ordFOSnn(xs[0]);
-  for (let i = 1; i < xs.length; i++) {
-    const b = ordFOSnn(xs[i]);
-    if (b.isZero()) continue;
-    const p = b.isLimit() ? b : (() => {
-      const ts = b.terms.map((x) => ({ e: x.e, c: x.c }));
-      ts[ts.length - 1].c -= 1;
-      return new ON(ts.filter((x) => x.c > 0));
-    })();
-    acc = addON(acc, omegaPow(p));
+/** 生成值恰为 ω^E 的原生项。 */
+function itemForExpNN(E: ON): Tree {
+  if (E.isFinite()) return E.isZero() ? 0 : E.terms[0].c;
+  return canonNN(succON(E));
+}
+
+/** 规范原生构造器 canon：对任意 ON w 都有 ordOfListFOS(canonNN(w)) = w。 */
+export function canonNN(w: ON): Tree[] {
+  if (w.isZero()) return [];
+  if (w.isFinite()) return Array.from({ length: w.terms[0].c }, () => 0);
+  const out: Tree[] = [];
+  for (const t of w.terms) {
+    for (let k = 0; k < t.c; k++) out.push(cloneTree(itemForExpNN(t.e)));
   }
-  return acc;
+  return out;
 }
 
 
@@ -495,14 +469,7 @@ function takeLayerSubsequence(seq: Tree[], k: number, cfg: FOSnnConfig, stayIndi
 
 function isLimitFn(e: RootExpr, _cfg: FOSnnConfig): boolean {
   if (e === 'Limit') return true;
-  if (e.length === 0) return false;
-  let natInit = e.length > 0;
-  for (let i = 0; i < e.length; i++) if (e[i] !== i) { natInit = false; break; }
-  if (natInit) return false; // 自然数 (0,1,...,n-1) = n 为后继序数
-  const last = e[e.length - 1];
-  // Last item has a simple removable inner 0 successor marker -> predecessor exists
-  if (Array.isArray(last) && last.length > 0 && last[last.length - 1] === 0) return false;
-  return true;
+  return ordOfListFOS(e).isLimit();
 }
 
 function predecessorFn(e: RootExpr): RootExpr {
@@ -589,51 +556,26 @@ function expandLimit(e: Tree[], n: number, cfg: FOSnnConfig): Tree[] {
   return foundRow > 0 ? liftRowBack(rows.slice(0, foundRow + 1), foundRow, resRow) : resRow;
 }
 
-const structuralOkCache = new Map<string, boolean>();
-function treeSerList(xs: Tree[]): string {
-  return '(' + xs.map(treeSer).join(',') + ')';
-}
-
 export function createFOSnnEngine(cfg: FOSnnConfig) {
+  // 无穷级数首项取非零极限级 (1), (2), (3)...：序数值为 ω, ω², ω³...，严格递增且每项自身也是极限式可继续展开。
   const infinityFS = (n: number): RootExpr => {
     const k = Math.max(0, Math.floor(n)) + 1;
-    return Array.from({ length: k }, (_, i) => i);
+    return canonNN(omegaPow(ON.nat(k)));
   };
-  const FS = (e: RootExpr, index: number): RootExpr => {
-    const idx = Math.max(0, Math.floor(index));
+  const fsValue = (e: RootExpr, i: number): RootExpr => {
+    const idx = Math.max(0, Math.floor(i));
     if (e === 'Limit') return infinityFS(idx);
-    if (e.length === 0) return [];
-    const V = ordOfListFOS(e);
-    if (!V.isLimit()) return predecessorFn(e);
-    const exactTerm = (k: number): Tree[] => {
-      const vt = treeOfOrdLike(fsOrdinal(V, k));
-      if (Array.isArray(vt)) return vt;
-      return vt === 0 ? [] : [vt];
-    };
-    const key = treeSerList(e) + ':' + cfg.version;
-    const valOf = (xs: Tree[]): ON => (xs.length === 0 ? ON.zero() : ordOfListFOS(xs));
-    let useS = structuralOkCache.get(key);
-    if (useS === undefined) {
-      useS = true;
-      let prevO: ON | null = null;
-      for (let k = 0; k < 5; k++) {
-        const ck = expandLimit(e, k, cfg);
-        const v = valOf(ck);
-        if (cmpON(v, V) >= 0 || (prevO && cmpON(v, prevO) <= 0)) { useS = false; break; }
-        prevO = v;
-      }
-      if (structuralOkCache.size > 20000) structuralOkCache.clear();
-      structuralOkCache.set(key, useS);
-    }
-    if (useS) {
-      const c0 = expandLimit(e, idx, cfg);
-      if (cmpON(valOf(c0), V) < 0) return c0;
-    }
-    return exactTerm(idx);
+    return canonNN(fsValueON(ordOfListFOS(e), idx));
   };
+  const fsVariant = (e: RootExpr, i: number, mode: 'shift' | 'odd'): RootExpr => {
+    const idx = Math.max(0, Math.floor(i));
+    if (e === 'Limit') return infinityFS(mode === 'shift' ? idx + 1 : 2 * idx + 1);
+    return canonNN(fsVariantValueON(ordOfListFOS(e), idx, mode));
+  };
+  const FS = (e: RootExpr, index: number): RootExpr => fsValue(e, index);
   const FS_equiv: Record<string, (e: RootExpr, index: number) => RootExpr> = {
-    '基本列下标n从1起': (e, index) => (e === 'Limit' ? infinityFS(index + 1) : FS(e, index + 1)),
-    '首项取前继块': (e, index) => (e === 'Limit' ? infinityFS(index) : (index === 0 ? predecessorFn(e) : FS(e, index - 1))),
+    '基本列下标n从1起': (e, index) => fsVariant(e, index, 'shift'),
+    '基本列下标取奇数2n+1': (e, index) => fsVariant(e, index, 'odd'),
   };
 
   return {
@@ -646,15 +588,15 @@ export function createFOSnnEngine(cfg: FOSnnConfig) {
     from_display: (s: string): RootExpr => {
       const t = s.trim().replace(/^Ѻ形式\s*/, '');
       if (/^\d+$/.test(t)) {
-        const k = Number(t);
-        return k === 0 ? [] : Array.from({ length: k }, (_, i) => i);
+        // 手输纯自然数 k 映射到值恰为 k 的原生序列，避免自然数缩写与 CNF 估值重叠
+        return canonNN(ON.nat(Number(t)));
       }
       const root = parseFosRoot(t, { enablePrime: true, primeBase: 0, enableOmegaO: true });
       return root === 'Limit' ? 'Limit' : root.map((x) => cloneTree(x));
     },
     compare: compareFOSnnStrict,
     FS_equiv,
-    is_limit: (e: RootExpr) => (e !== 'Limit' && Array.isArray(e) && e.length > 0 ? ordOfListFOS(e).isLimit() : e === 'Limit'),
+    is_limit: (e: RootExpr) => isLimitFn(e, cfg),
     is_infinity: (e: RootExpr) => e === 'Limit',
     infinity_FS: infinityFS,
     FS,

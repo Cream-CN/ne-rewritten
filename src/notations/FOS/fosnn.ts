@@ -49,9 +49,9 @@ function wrapFOSnn(e: ReturnType<typeof createFOSnnEngine>, description: string)
 
 export const FOSnn_20240224 = wrapFOSnn(
     e24,
-    'FOSnn 2024-02-24 版：空序列=0，(0,1,…,n-1)=n，支持 k\' 简写、去核/夹项/支项/驻项、坏根 p/q/f 搜索与标准基本列。',
+    'FOSnn 2024-02-24 版：空序列=0，支持 k\' 简写、去核/夹项/支项/驻项、坏根 p/q/f 搜索与标准基本列；比较、极限判定与基本列统一于序数值估值。',
 );
 export const FOSnn_20240228 = wrapFOSnn(
     e28,
-    'FOSnn 2024-02-28 版：父项定义为左边最右的更小项，使用 LCMNPC/f0 去核、非标准去核、余列与余行展开规则。',
+    'FOSnn 2024-02-28 版：父项定义为左边最右的更小项，使用 LCMNPC/f0 去核、余列与余行展开；基本列经序数值夹逼保证收敛与单调。',
 );
