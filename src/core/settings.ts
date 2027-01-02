@@ -75,6 +75,8 @@ export interface Settings {
     shown_equiv: Record<string, Record<string, boolean>>;
     language: 'zh' | 'en';
     color_scheme: string;
+    /** 用户自定义 CSS，应用于主界面与传统展开器。 */
+    custom_css: string;
     hidden_notations: string[];
     generator_state: Record<string, number>;
     /** 初始变体: base 记号 id → 其变体定义列表(seq 升序)。由 registry 持有, settings 仅作持久化镜像。 */
@@ -110,6 +112,7 @@ export const DEFAULT_SETTINGS: Settings = {
     shown_equiv: {},
     language: 'zh',
     color_scheme: 'default',
+    custom_css: '',
     hidden_notations: [],
     generator_state: {},
     variant_state: {},

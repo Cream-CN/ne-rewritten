@@ -4,6 +4,7 @@ import { onUnmounted, watch } from 'vue';
 const props = defineProps<{
     show: boolean;
     title?: string;
+    wide?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -33,7 +34,7 @@ onUnmounted(() => document.removeEventListener('keydown', on_document_keydown));
 <template>
     <Teleport to="body">
         <div v-if="show" class="modal-overlay" @mousedown="on_overlay" tabindex="-1">
-            <div class="modal-dialog" @mousedown.stop>
+            <div class="modal-dialog" :class="{ 'modal-dialog--wide': wide }" @mousedown.stop>
                 <div v-if="title" class="modal-header">
                     <span class="modal-title">{{ title }}</span>
                     <button class="modal-close" @mousedown="emit('close')">✕</button>
@@ -64,6 +65,11 @@ onUnmounted(() => document.removeEventListener('keydown', on_document_keydown));
     max-width: 95vw;
     max-height: 85vh;
     overflow-y: auto;
+}
+.modal-dialog--wide {
+    width: min(820px, 94vw);
+    min-width: min(720px, 94vw);
+    max-width: 94vw;
 }
 .modal-header {
     display: flex;

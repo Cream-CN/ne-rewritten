@@ -126,6 +126,20 @@ watch(
 );
 
 watch(
+    () => settings.custom_css,
+    (css) => {
+        let el = document.getElementById('custom-css') as HTMLStyleElement | null;
+        if (!el) {
+            el = document.createElement('style');
+            el.id = 'custom-css';
+            document.head.appendChild(el);
+        }
+        el.textContent = css ?? '';
+    },
+    { immediate: true },
+);
+
+watch(
     () => settings.current_notation_id,
     () => {
         multi_select.clear();

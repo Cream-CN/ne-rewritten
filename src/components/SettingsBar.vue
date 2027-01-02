@@ -262,7 +262,6 @@ function on_find_keydown(e: KeyboardEvent) {
                 </label>
             </div>
             <div class="toolbar-row">
-                <button class="reset-btn" @mousedown="ui.show_reset.value = true">{{ t('toolbar.reset') }}</button>
                 <button @mousedown="save_load.handle_export()">{{ t('toolbar.export') }}</button>
                 <button @mousedown="save_load.handle_import()">{{ t('toolbar.import') }}</button>
                 <button @mousedown="save_load.save_analysis()">{{ t('toolbar.save') }}</button>
