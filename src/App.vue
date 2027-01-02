@@ -34,6 +34,7 @@ import NotationNavPlain from '@/components/NotationNavPlain.vue';
 import SettingsBar from '@/components/SettingsBar.vue';
 import SettingsPanel from '@/components/SettingsPanel.vue';
 import SiteFooter from '@/components/SiteFooter.vue';
+import TraditionalExpander from '@/components/TraditionalExpander.vue';
 import { use_multi_select } from '@/composables/use_multi_select.ts';
 import { use_ui_states } from '@/composables/use_ui_states.ts';
 import { SAVE_LOAD_KEY, use_save_load } from '@/composables/use_save_load.ts';
@@ -41,6 +42,9 @@ import { apply_color_theme } from '@/composables/use_color_theme.ts';
 import { use_tip } from '@/composables/use_tip.ts';
 
 const settings = inject(SETTINGS_KEY)!;
+const initial_params = new URLSearchParams(window.location.search);
+const is_traditional = initial_params.get('mode') === 'traditional';
+const traditional_notation_id = initial_params.get('notation') ?? undefined;
 const t = (key: string, params?: Record<string, string>) => create_t(settings.language)(key, params);
 provide(I18N_KEY, t);
 
@@ -183,6 +187,7 @@ function select_expression_in_item(e: KeyboardEvent): boolean {
 }
 
 onMounted(() => {
+    if (is_traditional) return;
     document.addEventListener('keydown', on_global_keydown);
     save_load.init();
     // 打开页面时随机显示一条未被忽略的提示
@@ -192,6 +197,7 @@ onMounted(() => {
     ui.description_visible.value = settings.show_description;
 });
 onUnmounted(() => {
+    if (is_traditional) return;
     document.removeEventListener('keydown', on_global_keydown);
     save_load.dispose();
 });
@@ -243,7 +249,8 @@ function debug_compare_order(notation_id?: string) {
 </script>
 
 <template>
-    <div>
+    <TraditionalExpander v-if="is_traditional" :initial_notation_id="traditional_notation_id" />
+    <div v-else>
         <NotationNav v-if="settings.nav_mode === 'grouped'" />
         <NotationNavPlain v-else />
 

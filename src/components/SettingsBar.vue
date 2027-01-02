@@ -81,6 +81,15 @@ function on_show_description_change(e: Event) {
     ui.description_visible.value = checked;
 }
 
+function open_traditional_expander() {
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('mode', 'traditional');
+    url.searchParams.set('notation', settings.current_notation_id);
+    window.open(url.toString(), '_blank', 'noopener,noreferrer');
+}
+
 function handle_expand_all() {
     const n = notation.value;
     const r = root.value;
@@ -259,6 +268,7 @@ function on_find_keydown(e: KeyboardEvent) {
                 <button @mousedown="save_load.save_analysis()">{{ t('toolbar.save') }}</button>
                 <button @mousedown="ui.show_hotkeys.value = true">{{ t('toolbar.hotkeys') }}</button>
                 <button class="toolbar-btn-tips" @mousedown="ui.show_tips.value = true">{{ t('toolbar.tips') }}</button>
+                <button @mousedown="open_traditional_expander">{{ t('traditional.open') }}</button>
                 <button class="settings-btn" @mousedown="ui.show_settings.value = true">
                     {{ t('settings.title') }}
                 </button>

@@ -19,6 +19,11 @@ interface SearchItem extends SearchableNotation {
     is_hidden: boolean;
 }
 
+const props = defineProps<{
+    label?: string;
+    placeholder?: string;
+}>();
+
 const t = inject(I18N_KEY)!;
 const settings = inject(SETTINGS_KEY)!;
 const ui = use_ui_states();
@@ -139,15 +144,15 @@ onUnmounted(() => document.removeEventListener('mousedown', on_document_mousedow
 
 <template>
     <div ref="root_ref" class="notation-search">
-        <span class="notation-search-label">{{ t('notation-search.label') }}</span>
+        <span class="notation-search-label">{{ props.label ?? t('notation-search.label') }}</span>
         <div class="notation-search-box">
             <input
                 ref="input_ref"
                 v-model="query"
                 type="text"
                 spellcheck="false"
-                :placeholder="t('notation-search.placeholder')"
-                :aria-label="t('notation-search.label')"
+                :placeholder="props.placeholder ?? t('notation-search.placeholder')"
+                :aria-label="props.label ?? t('notation-search.label')"
                 @focus="on_focus"
                 @keydown="on_keydown"
             />
