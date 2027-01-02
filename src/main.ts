@@ -130,6 +130,7 @@ import { series11242 } from '@/notations/11242/index.ts';
 import { TS2DBMS } from '@/notations/MN/SDBMS/TS2DBMS.ts';
 import { TS_omega_DBMS } from '@/notations/MN/SDBMS/TS_omega_DBMS.ts';
 import { UP2DBMS_v2c } from '@/notations/MN/UPMN/UP2DBMS-v2c.ts';
+import { conhmexpander_items } from '@/notations/conhmexpander/index.ts';
 
 const SETTINGS_KEY_NAME = 'ne-settings';
 
@@ -338,6 +339,12 @@ series11242
     .forEach((notation) => register_notation(notation));
 register_category(category_translators);
 register_notation(Translator_BM_BOCF);
+
+// 注册由 D://conhmexpander 下 JS 展开器脚本转写而来的内置记号（已去重）。
+for (const item of conhmexpander_items) {
+    if (item.kind === 'category') register_category(item.def);
+    else register_notation(item.def);
+}
 
 window.notations ??= {};
 for (let notation of list_notations()) {
