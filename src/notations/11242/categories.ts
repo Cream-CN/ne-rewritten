@@ -72,16 +72,15 @@ export const category_11242_zw_fold: NotationCategoryDefinition = {
     parent_id: category_11242_zw_design.id,
 };
 
-/** 截图中列出的记号统一归入 Z_ω系列记号。 */
-export const category_11242_zomega: NotationCategoryDefinition = {
-    id: 'category-11242-zomega',
+/** 截图中列出的记号统一归入顶级分类 Z_ω系列记号。 */
+export const category_zomega: NotationCategoryDefinition = {
+    id: 'category-zomega',
     name: 'Z_ω系列记号',
-    parent_id: category_11242.id,
 };
 
 /** 注册顺序：父分类必须先于子分类。 */
 export const extra_11242_categories: NotationCategoryDefinition[] = [
-    category_11242_zomega,
+    category_zomega,
     category_11242_external,
     category_11242_notations,
     category_11242_research,
