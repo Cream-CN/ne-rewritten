@@ -743,13 +743,30 @@ const messages: Record<Language, Record<string, string>> = {
         'hotkey.move-inputs': 'Move between inputs',
         'hotkey.diagram-ops': 'Diagram operations',
         'hotkey.delete-clear': 'Clear analysis text (toggle in settings)',
+        // 新增词条的英文 i18n 壳子: 值留空时暂回退到中文, 后续在此补充英文翻译。
+        'settings.title': '',
+        'settings-panel.section-notation': '',
+        'settings-panel.section-expand': '',
+        'settings-panel.section-input': '',
+        'settings-panel.section-diagram': '',
+        'settings-panel.section-appearance': '',
+        'settings-panel.section-misc': '',
+        'settings-panel.configure': '',
+        'notation-search.label': '',
+        'notation-search.placeholder': '',
+        'notation-search.clear': '',
+        'notation-search.no-match': '',
+        'notation-search.count': '',
+        'notation-search.hint': '',
+        'notation-search.hidden': '',
     },
 };
 
 export function create_t(lang: Language): (key: string, params?: Record<string, string>) => string {
     const dict = messages[lang] ?? messages.en;
     return (key: string, params?: Record<string, string>) => {
-        let msg = dict[key] ?? key;
+        // 英文词条为空或缺失时回退到中文, 便于先搭好英文 i18n 壳子再逐步补充翻译。
+        let msg = dict[key] || messages.zh[key] || key;
         if (params) {
             for (const [k, v] of Object.entries(params)) {
                 msg = msg.replace(`{{${k}}}`, v);
