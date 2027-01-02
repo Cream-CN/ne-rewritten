@@ -157,7 +157,7 @@ const messages: Record<Language, Record<string, string>> = {
         'settings-panel.section-expand': '展开',
         'settings-panel.section-input': '分析输入框',
         'settings-panel.section-diagram': '图表与 LaTeX',
-        'settings-panel.section-appearance': '外观与语言',
+        'settings-panel.section-appearance': '显示与外观',
         'settings-panel.section-misc': '其他',
         'settings-panel.configure': '配置',
         'notation-tree.empty': '未选择记号',

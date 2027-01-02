@@ -1,5 +1,7 @@
 <script setup lang="ts">
-defineProps<{
+import { onUnmounted, watch } from 'vue';
+
+const props = defineProps<{
     show: boolean;
     title?: string;
 }>();
@@ -12,14 +14,25 @@ function on_overlay(e: MouseEvent) {
     if (e.target === e.currentTarget) emit('close');
 }
 
-function on_keydown(e: KeyboardEvent) {
+function on_document_keydown(e: KeyboardEvent) {
     if (e.key === 'Escape') emit('close');
 }
+
+watch(
+    () => props.show,
+    (show) => {
+        if (show) document.addEventListener('keydown', on_document_keydown);
+        else document.removeEventListener('keydown', on_document_keydown);
+    },
+    { immediate: true },
+);
+
+onUnmounted(() => document.removeEventListener('keydown', on_document_keydown));
 </script>
 
 <template>
     <Teleport to="body">
-        <div v-if="show" class="modal-overlay" @mousedown="on_overlay" @keydown="on_keydown" tabindex="-1">
+        <div v-if="show" class="modal-overlay" @mousedown="on_overlay" tabindex="-1">
             <div class="modal-dialog" @mousedown.stop>
                 <div v-if="title" class="modal-header">
                     <span class="modal-title">{{ title }}</span>

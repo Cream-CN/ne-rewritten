@@ -9,7 +9,6 @@ import { expand_all_pending, import_analysis_eager } from '@/core/analysis.ts';
 import { resolve_display, resolve_display_name } from '@/notation-definition.ts';
 import { resolve_diagram_equiv } from '@/core/settings.ts';
 import { active_FS_variant, FS_variant_label, list_FS_variants } from '@/core/fs_variants.ts';
-import { COMPAT_URL, IS_COMPAT } from '@/core/deployment.ts';
 import { focus_node_input } from '@/composables/use_focus_tracker.ts';
 import { reload_all } from '@/core/user_defined_notation.ts';
 import ModalDialog from './ModalDialog.vue';
@@ -24,7 +23,6 @@ const { hide, show: show_diagram, dispatch_action } = use_diagram();
 
 const find_input = ref<HTMLInputElement>();
 const show_equiv_config = ref(false);
-const DISPLAY_MODES = ['plain', 'html', 'latex'] as const;
 
 // 用户记号恢复：页面加载时不自动加载，等用户确认后再执行
 const user_scripts_recovered = ref(false);
@@ -88,20 +86,6 @@ function handle_expand_all() {
     const r = root.value;
     if (!n || !r) return;
     expand_all_pending(r, n, active_FS_variant(settings, n));
-}
-
-function toggle_latex() {
-    settings.show_latex = !settings.show_latex;
-    if (settings.show_latex) settings.show_diagram = false;
-}
-
-function go_compat() {
-    location.href = COMPAT_URL;
-}
-
-function toggle_display_mode() {
-    const idx = DISPLAY_MODES.indexOf(settings.display_mode);
-    settings.display_mode = DISPLAY_MODES[(idx + 1) % DISPLAY_MODES.length];
 }
 
 function handle_find() {
@@ -205,12 +189,6 @@ function on_find_keydown(e: KeyboardEvent) {
                 </label>
             </div>
             <div class="toolbar-row">
-                <span style="margin-right: 8px">
-                    {{ t('display.label') }}
-                    <button class="toggle-btn" @mousedown="toggle_display_mode">
-                        {{ t('display.' + settings.display_mode) }}
-                    </button>
-                </span>
                 <label v-if="FS_variant_options.length > 0">
                     {{ t('fs-variant.label') }}
                     <select :value="active_FS_variant_id" @mousedown.stop @change="on_FS_variant_change">
@@ -268,14 +246,10 @@ function on_find_keydown(e: KeyboardEvent) {
                     {{ t('description.show-default') }}
                 </label>
             </div>
-            <div class="toolbar-row">
-                <label v-if="notation?.draw_diagram">
+            <div class="toolbar-row" v-if="notation?.draw_diagram">
+                <label>
                     <input type="checkbox" :checked="settings.show_diagram" @change="toggle_diagram" />
                     {{ t('diagram.show') }}
-                </label>
-                <label>
-                    <input type="checkbox" :checked="settings.show_latex" @change="toggle_latex" />
-                    {{ t('latex.show') }}
                 </label>
             </div>
             <div class="toolbar-row">
@@ -285,8 +259,6 @@ function on_find_keydown(e: KeyboardEvent) {
                 <button @mousedown="save_load.save_analysis()">{{ t('toolbar.save') }}</button>
                 <button @mousedown="ui.show_hotkeys.value = true">{{ t('toolbar.hotkeys') }}</button>
                 <button class="toolbar-btn-tips" @mousedown="ui.show_tips.value = true">{{ t('toolbar.tips') }}</button>
-                <button @mousedown="ui.show_color_theme.value = true">{{ t('toolbar.theme') }}</button>
-                <button v-if="!IS_COMPAT" @mousedown="go_compat">{{ t('toolbar.compat') }}</button>
                 <button class="settings-btn" @mousedown="ui.show_settings.value = true">
                     {{ t('settings.title') }}
                 </button>

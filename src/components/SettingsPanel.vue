@@ -5,6 +5,7 @@ import { SETTINGS_KEY } from '@/composables/use_settings.ts';
 import { SAVE_LOAD_KEY } from '@/composables/use_save_load.ts';
 import { use_ui_states } from '@/composables/use_ui_states.ts';
 import { resolve_display_name } from '@/notation-definition.ts';
+import { COMPAT_URL, IS_COMPAT } from '@/core/deployment.ts';
 import ModalDialog from './ModalDialog.vue';
 import DiagramSettingsPanel from './DiagramSettingsPanel.vue';
 
@@ -15,6 +16,7 @@ const ui = use_ui_states();
 const { notation } = save_load;
 
 const font_options = ['DEFAULT', 'Comic Sans MS', 'Consolas', 'Microsoft YaHei UI'];
+const DISPLAY_MODES = ['plain', 'html', 'latex'] as const;
 const has_diagram_settings = computed(() => (notation.value?.draw_diagram?.settings?.length ?? 0) > 0);
 
 interface EquivOption {
@@ -66,6 +68,25 @@ function open_latex_settings() {
 function open_config_display() {
     ui.set_config_mode(true);
     ui.show_settings.value = false;
+}
+
+function toggle_display_mode() {
+    const idx = DISPLAY_MODES.indexOf(settings.display_mode);
+    settings.display_mode = DISPLAY_MODES[(idx + 1) % DISPLAY_MODES.length];
+}
+
+function toggle_latex() {
+    settings.show_latex = !settings.show_latex;
+    if (settings.show_latex) settings.show_diagram = false;
+}
+
+function open_color_theme() {
+    ui.show_settings.value = false;
+    ui.show_color_theme.value = true;
+}
+
+function go_compat() {
+    location.href = COMPAT_URL;
 }
 </script>
 
@@ -195,6 +216,16 @@ function open_config_display() {
             <section class="sp-section">
                 <h3 class="sp-heading">{{ t('settings-panel.section-appearance') }}</h3>
                 <div class="sp-row">
+                    <span class="sp-label">{{ t('display.label') }}</span>
+                    <button class="sp-btn" @mousedown="toggle_display_mode">
+                        {{ t('display.' + settings.display_mode) }}
+                    </button>
+                </div>
+                <label class="sp-check">
+                    <input type="checkbox" :checked="settings.show_latex" @change="toggle_latex" />
+                    <span>{{ t('latex.show') }}</span>
+                </label>
+                <div class="sp-row">
                     <span class="sp-label">{{ t('font.label') }}</span>
                     <select class="sp-select" v-model="settings.font_family">
                         <option v-for="f in font_options" :key="f" :value="f">
@@ -208,6 +239,10 @@ function open_config_display() {
                         <option value="zh">中文</option>
                         <option value="en">English</option>
                     </select>
+                </div>
+                <div class="sp-actions">
+                    <button class="sp-btn" @mousedown="open_color_theme">{{ t('toolbar.theme') }}</button>
+                    <button v-if="!IS_COMPAT" class="sp-btn" @mousedown="go_compat">{{ t('toolbar.compat') }}</button>
                 </div>
             </section>
 
@@ -353,5 +388,11 @@ function open_config_display() {
     text-align: right;
     font-size: 13px;
     color: var(--color-text-secondary);
+}
+
+.sp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 </style>
