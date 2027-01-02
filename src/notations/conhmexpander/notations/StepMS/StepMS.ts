@@ -7,6 +7,7 @@ import * as __conhm_notation_utils from '@/notations/notation_utils.ts';
 
 const __conhm_items: { kind: 'notation' | 'category'; def: any }[] = [];
 function register_notation(def: any): void {
+    def.category_id = 'category-11242-notations';
     __conhm_items.push({ kind: 'notation', def });
 }
 function register_category(def: any): void {

@@ -125,7 +125,7 @@ import { S_e0_DBMS } from '@/notations/MN/SDBMS/S_e0_DBMS.ts';
 import { category_rel_bm_bt_minus1_y_nss } from '@/notations/BM-like/Minus1_Y_nSS-series/Rel_B_Minus1_Y_nSS.ts';
 import { pcf_omega_mn } from '@/notations/MN/pcf-omega_MN.ts';
 import { S2DBMS } from '@/notations/MN/SDBMS/S2DBMS.ts';
-import { category_11242, category_11242_ta0 } from '@/notations/11242/categories.ts';
+import { category_11242, category_11242_ta0, extra_11242_categories } from '@/notations/11242/categories.ts';
 import { series11242 } from '@/notations/11242/index.ts';
 import { TS2DBMS } from '@/notations/MN/SDBMS/TS2DBMS.ts';
 import { TS_omega_DBMS } from '@/notations/MN/SDBMS/TS_omega_DBMS.ts';
@@ -339,6 +339,9 @@ series11242
     .forEach((notation) => register_notation(notation));
 register_category(category_translators);
 register_notation(Translator_BM_BOCF);
+
+// 注册 conhmexpander 新增记号在原目录结构下的分类，并挂入 11242 系列。
+for (const cat of extra_11242_categories) register_category(cat);
 
 // 注册由 D://conhmexpander 下 JS 展开器脚本转写而来的内置记号（已去重）。
 for (const item of conhmexpander_items) {
