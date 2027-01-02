@@ -289,6 +289,15 @@ function debug_compare_order(notation_id?: string) {
             </div>
         </div>
         <div v-else>{{ t('notation-tree.empty') }}</div>
+        <!-- prettier-ignore -->
+        <footer class="site-footer">
+            <div>由Cream-CN制作的分叉。</div>
+            <div>(C) ne-rewritten contributors. 2026-2027.</div>
+            <div>Modifed(C) Cream-CN 2026-2027.</div>
+            <div>上游的仓库:<a href="https://github.com/Smilelee-lyx/ne-rewritten" target="_blank" rel="noopener noreferrer">链接[Smilelee-lyx/ne-rewritten]</a></div>
+            <div>上游软件的使用:<a href="https://smilelee-lyx.github.io/ne-rewritten" target="_blank" rel="noopener noreferrer">[smilelee-lyx.github.io/ne-rewritten]</a></div>
+            <div>感谢各位开发者,googologist的贡献</div>
+        </footer>
         <!--
             悬浮图表: mousedown 一并 preventDefault, 否则点击弹窗会让输入框失焦,
             而 NotationTreeItem 的 on_blur 会立刻 hide_diagram(), 表现为"点一下就关掉"。
@@ -731,6 +740,25 @@ ul {
 
 .toolbar select:hover {
     background: var(--color-bg-hover);
+}
+
+.site-footer {
+    margin: 40px 0 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border-subtle);
+    text-align: center;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+.site-footer a {
+    color: var(--color-accent);
+    text-decoration: none;
+}
+
+.site-footer a:hover {
+    text-decoration: underline;
 }
 
 body {
