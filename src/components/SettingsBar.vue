@@ -13,7 +13,6 @@ import { COMPAT_URL, IS_COMPAT } from '@/core/deployment.ts';
 import { focus_node_input } from '@/composables/use_focus_tracker.ts';
 import { reload_all } from '@/core/user_defined_notation.ts';
 import ModalDialog from './ModalDialog.vue';
-import DiagramSettingsPanel from './DiagramSettingsPanel.vue';
 
 const settings = inject(SETTINGS_KEY)!;
 const t = inject(I18N_KEY)!;
@@ -22,11 +21,8 @@ const ui = use_ui_states();
 const { notation, root } = save_load;
 const { hide, show: show_diagram, dispatch_action } = use_diagram();
 
-const settings_collapsed = ref(true);
 const find_input = ref<HTMLInputElement>();
 const show_equiv_config = ref(false);
-const has_diagram_settings = computed(() => (notation.value?.draw_diagram?.settings?.length ?? 0) > 0);
-const font_options = ['DEFAULT', 'Comic Sans MS', 'Consolas', 'Microsoft YaHei UI'];
 const DISPLAY_MODES = ['plain', 'html', 'latex'] as const;
 
 // 用户记号恢复：页面加载时不自动加载，等用户确认后再执行
@@ -75,17 +71,6 @@ const equiv_options = computed<EquivOption[]>(() => {
     });
 });
 
-const tier_name = computed(() => {
-    const ti = settings.tier;
-    const key = 'tier.' + ti;
-    const label = t(key);
-    if (label !== key) return label;
-    return ti + '-fold expansion';
-});
-
-/** 弹窗基本列的当前取值说明: 实际列出的是 0..max_popup_fs 各项。 */
-const popup_fs_range = computed(() => '0-' + settings.max_popup_fs);
-
 function toggle_diagram() {
     settings.show_diagram = !settings.show_diagram;
     if (settings.show_diagram) settings.show_latex = false;
@@ -102,21 +87,6 @@ function handle_expand_all() {
     const r = root.value;
     if (!n || !r) return;
     expand_all_pending(r, n, active_FS_variant(settings, n));
-}
-
-function on_expand_all_import_change(e: Event) {
-    settings.expand_all_on_import = (e.target as HTMLInputElement).checked;
-}
-
-function on_diagram_use_equiv_change(e: Event) {
-    settings.diagram_use_equiv = (e.target as HTMLInputElement).checked;
-}
-
-function on_diagram_equiv_change(e: Event) {
-    settings.diagram_equiv = {
-        ...settings.diagram_equiv,
-        [settings.current_notation_id]: (e.target as HTMLSelectElement).value || undefined,
-    };
 }
 
 function toggle_latex() {
@@ -219,38 +189,6 @@ function on_find_keydown(e: KeyboardEvent) {
     <div class="settings-box">
         <div class="toolbar">
             <div class="toolbar-row">
-                <span
-                    style="margin-right: 8px"
-                    @mouseenter="settings.notation_name_mode === 'full' && ui.start_flash()"
-                    @mouseleave="ui.stop_flash"
-                >
-                    {{ t('notation-name.mode-label') }}
-                    <button
-                        class="toggle-btn"
-                        @mousedown="
-                            settings.notation_name_mode = settings.notation_name_mode === 'full' ? 'simple' : 'full'
-                        "
-                    >
-                        {{ t('notation-name.' + settings.notation_name_mode) }}
-                    </button>
-                </span>
-                <span style="margin-left: 12px">
-                    {{ t('config-display.label') }}
-                    <button class="toggle-btn" @mousedown="ui.toggle_config_mode()">
-                        {{ t('config-display.configure') }}
-                    </button>
-                </span>
-                <span style="margin-left: 12px">
-                    {{ t('nav-mode.label') }}
-                    <button
-                        class="toggle-btn"
-                        @mousedown="settings.nav_mode = settings.nav_mode === 'grouped' ? 'flat' : 'grouped'"
-                    >
-                        {{ t('nav-mode.' + settings.nav_mode) }}
-                    </button>
-                </span>
-            </div>
-            <div class="toolbar-row">
                 <label class="find-label">
                     {{ t('find-notation.label') }}
                     <input
@@ -262,16 +200,6 @@ function on_find_keydown(e: KeyboardEvent) {
                         @keydown="on_find_keydown"
                     />
                     <button @mousedown.prevent="handle_find">{{ t('find-notation.find') }}</button>
-                </label>
-                <label>
-                    {{ t('find-notation.max-fs') }}
-                    <input
-                        type="number"
-                        min="1"
-                        max="9999"
-                        v-model.number="settings.max_find_fs"
-                        style="width: 60px; vertical-align: middle"
-                    />
                 </label>
             </div>
             <div class="toolbar-row">
@@ -343,36 +271,10 @@ function on_find_keydown(e: KeyboardEvent) {
                     <input type="checkbox" :checked="settings.show_diagram" @change="toggle_diagram" />
                     {{ t('diagram.show') }}
                 </label>
-                <label v-if="notation?.draw_diagram">
-                    <input
-                        type="checkbox"
-                        :checked="settings.diagram_use_equiv"
-                        @change="on_diagram_use_equiv_change"
-                    />
-                    {{ t('diagram.use-equiv') }}
-                    <select
-                        :value="settings.diagram_equiv[settings.current_notation_id] ?? ''"
-                        @mousedown.stop
-                        @change="on_diagram_equiv_change"
-                    >
-                        <option value="">(None)</option>
-                        <option v-for="k in equiv_options" :key="k.id" :value="k.id">
-                            {{ k.label }}
-                        </option>
-                    </select>
-                </label>
-                <button
-                    v-if="settings.show_diagram && has_diagram_settings"
-                    class="diagram-settings-btn"
-                    @mousedown="ui.show_diagram_settings.value = true"
-                >
-                    {{ t('diagram.settings') }}
-                </button>
                 <label>
                     <input type="checkbox" :checked="settings.show_latex" @change="toggle_latex" />
                     {{ t('latex.show') }}
                 </label>
-                <button @mousedown="ui.show_latex_analysis.value = true">{{ t('latex-analysis.title') }}</button>
             </div>
             <div class="toolbar-row">
                 <button class="reset-btn" @mousedown="ui.show_reset.value = true">{{ t('toolbar.reset') }}</button>
@@ -383,18 +285,13 @@ function on_find_keydown(e: KeyboardEvent) {
                 <button class="toolbar-btn-tips" @mousedown="ui.show_tips.value = true">{{ t('toolbar.tips') }}</button>
                 <button @mousedown="ui.show_color_theme.value = true">{{ t('toolbar.theme') }}</button>
                 <button v-if="!IS_COMPAT" @mousedown="go_compat">{{ t('toolbar.compat') }}</button>
+                <button class="settings-btn" @mousedown="ui.show_settings.value = true">
+                    {{ t('settings.title') }}
+                </button>
             </div>
             <div class="toolbar-row">
                 <span>{{ t('expand-all.label') }}</span>
                 <button @mousedown="handle_expand_all">{{ t('expand-all.expand') }}</button>
-                <label>
-                    <input
-                        type="checkbox"
-                        :checked="settings.expand_all_on_import"
-                        @change="on_expand_all_import_change"
-                    />
-                    {{ t('expand-all.on-import') }}
-                </label>
             </div>
             <div class="toolbar-row">
                 <span>{{ t('user-defined.label') }}</span>
@@ -406,80 +303,7 @@ function on_find_keydown(e: KeyboardEvent) {
                     <button @mousedown="ui.show_user_defined.value = true">{{ t('user-defined.configure') }}</button>
                 </template>
             </div>
-            <hr v-if="!settings_collapsed" class="toolbar-separator" />
-            <div v-if="!settings_collapsed" class="toolbar-row">
-                <span>
-                    {{ t('tier.label') }}
-                    <button class="tier-btn" @mousedown="settings.tier = Math.max(settings.tier - 1, 0)">
-                        <span class="tier-icon">−</span>
-                    </button>
-                    {{ tier_name }}
-                    <button class="tier-btn" @mousedown="settings.tier = settings.tier + 1">
-                        <span class="tier-icon">+</span>
-                    </button>
-                </span>
-                <span>
-                    {{ t('popup-fs.label') }}
-                    <button
-                        class="tier-btn"
-                        @mousedown="settings.max_popup_fs = Math.max(settings.max_popup_fs - 1, 0)"
-                    >
-                        <span class="tier-icon">−</span>
-                    </button>
-                    {{ popup_fs_range }}
-                    <button class="tier-btn" @mousedown="settings.max_popup_fs = settings.max_popup_fs + 1">
-                        <span class="tier-icon">+</span>
-                    </button>
-                </span>
-            </div>
-            <div v-if="!settings_collapsed" class="toolbar-row">
-                <span style="margin-right: 8px">
-                    {{ t('analysis-input.label') }}
-                    <button class="toggle-btn" @mousedown="settings.show_input = !settings.show_input">
-                        {{ settings.show_input ? t('analysis-input.show') : t('analysis-input.hide') }}
-                    </button>
-                </span>
-                <label v-if="settings.show_input">
-                    {{ t('analysis-input.width') }}
-                    <input
-                        type="range"
-                        min="60"
-                        max="600"
-                        v-model.number="settings.input_width"
-                        style="vertical-align: middle"
-                    />
-                    {{ settings.input_width }}px
-                </label>
-                <label>
-                    <input type="checkbox" v-model="settings.use_delete_to_clear" />
-                    {{ t('analysis-input.use-delete') }}
-                </label>
-                <label>
-                    <input type="checkbox" v-model="settings.scroll_on_focus" />
-                    {{ t('analysis-input.scroll-on-focus') }}
-                </label>
-            </div>
-            <div v-if="!settings_collapsed" class="toolbar-row">
-                <label>
-                    {{ t('font.label') }}
-                    <select v-model="settings.font_family" @mousedown.stop>
-                        <option v-for="f in font_options" :key="f" :value="f">
-                            {{ f === 'DEFAULT' ? t('font.system-default') : f }}
-                        </option>
-                    </select>
-                </label>
-                <label style="margin-left: 8px">
-                    {{ t('language.label') }}
-                    <select v-model="settings.language" @mousedown.stop>
-                        <option value="zh">中文</option>
-                        <option value="en">English</option>
-                    </select>
-                </label>
-            </div>
         </div>
-        <button class="collapse-btn" @mousedown="settings_collapsed = !settings_collapsed">
-            {{ settings_collapsed ? t('settings.more') : t('settings.less') }}
-        </button>
     </div>
     <ModalDialog :show="show_equiv_config" :title="t('equiv.extra-title')" @close="show_equiv_config = false">
         <div class="equiv-config-list">
@@ -503,9 +327,7 @@ function on_find_keydown(e: KeyboardEvent) {
             </label>
         </div>
     </ModalDialog>
-    <DiagramSettingsPanel :control="notation?.draw_diagram ?? null" />
 </template>
-
 <style scoped>
 .equiv-config-list {
     display: flex;
@@ -521,26 +343,13 @@ function on_find_keydown(e: KeyboardEvent) {
     font-size: 14px;
 }
 
-.toolbar-separator {
-    border: none;
-    border-top: 2px solid var(--color-border);
-    margin: 12px 0 8px;
+.settings-btn {
+    border-color: var(--color-accent) !important;
+    color: var(--color-accent);
+    font-weight: 600;
 }
 
-.diagram-settings-btn {
-    padding: 2px 8px;
-    border: 1px solid var(--color-success);
-    border-radius: 4px;
-    background: transparent;
-    color: var(--color-success);
-    cursor: pointer;
-    font-family: inherit;
-    font-size: 13px;
-    white-space: nowrap;
-}
-
-.diagram-settings-btn:hover {
-    background: var(--color-success);
-    color: var(--color-bg);
+.settings-btn:hover {
+    background: var(--color-accent-bg) !important;
 }
 </style>

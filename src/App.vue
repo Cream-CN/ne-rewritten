@@ -32,6 +32,7 @@ import InitVariantBar from '@/components/InitVariantBar.vue';
 import NotationNav from '@/components/NotationNav.vue';
 import NotationNavPlain from '@/components/NotationNavPlain.vue';
 import SettingsBar from '@/components/SettingsBar.vue';
+import SettingsPanel from '@/components/SettingsPanel.vue';
 import { use_multi_select } from '@/composables/use_multi_select.ts';
 import { use_ui_states } from '@/composables/use_ui_states.ts';
 import { SAVE_LOAD_KEY, use_save_load } from '@/composables/use_save_load.ts';
@@ -246,6 +247,7 @@ function debug_compare_order(notation_id?: string) {
         <NotationNavPlain v-else />
 
         <SettingsBar />
+        <SettingsPanel />
 
         <InitVariantBar />
 
