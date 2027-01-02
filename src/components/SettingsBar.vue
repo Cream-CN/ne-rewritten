@@ -13,6 +13,7 @@ import { COMPAT_URL, IS_COMPAT } from '@/core/deployment.ts';
 import { focus_node_input } from '@/composables/use_focus_tracker.ts';
 import { reload_all } from '@/core/user_defined_notation.ts';
 import ModalDialog from './ModalDialog.vue';
+import NotationSearch from './NotationSearch.vue';
 
 const settings = inject(SETTINGS_KEY)!;
 const t = inject(I18N_KEY)!;
@@ -189,6 +190,7 @@ function on_find_keydown(e: KeyboardEvent) {
     <div class="settings-box">
         <div class="toolbar">
             <div class="toolbar-row">
+                <NotationSearch />
                 <label class="find-label">
                     {{ t('find-notation.label') }}
                     <input
